@@ -6,7 +6,7 @@
 # For aaPanel + MySQL on the host, use compose.host.sample.yaml.
 services:
   xboard:
-    image: ghcr.io/toto0912/xboard-u:latest
+    image: ghcr.io/imrelax/xboard-u:latest
     restart: unless-stopped
     ports:
       - "7001:7001"

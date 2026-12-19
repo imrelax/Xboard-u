@@ -2,7 +2,7 @@
 # Fresh Docker installations only. Existing deployments use the image override.
 set -euo pipefail
 umask 077
-repo='https://github.com/Toto0912/Xboard-u'
+repo='https://github.com/imrelax/Xboard-u'
 version=latest
 target=/opt/xboard-u
 layout=bridge
@@ -27,7 +27,7 @@ while (($#)); do
     esac
 done
 [[ $layout == bridge || $layout == host ]] || fail 'layout 必须为 bridge 或 host'
-[[ $version == latest || $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail '版本格式应为 v0.1.0'
+[[ $version == latest || $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]] || fail '版本格式应为 v0.1.0'
 [[ $target == /* && $target != / ]] || fail '--dir 必须是绝对路径且不能为根目录'
 for command in curl sha256sum mktemp; do command -v "$command" >/dev/null || fail "缺少 $command"; done
 if [[ -e $target || -L $target ]]; then
@@ -55,7 +55,7 @@ expected=$(awk -v file="$asset" '$2 == file {print $1}' "$temp/SHA256SUMS.txt")
 [[ $expected =~ ^[0-9a-f]{64}$ ]] || fail '缺少有效的资源校验值'
 (cd "$temp" && printf '%s  %s\n' "$expected" "$asset" | sha256sum -c -) || fail '下载资源校验失败'
 # Require the resolved release image, never silently substitute an upstream image.
-grep -Fq "image: ghcr.io/toto0912/xboard-u:$version" "$temp/$asset" || fail '编排中的镜像版本不匹配'
+grep -Fq "image: ghcr.io/imrelax/xboard-u:$version" "$temp/$asset" || fail '编排中的镜像版本不匹配'
 mkdir -p -- "$target"
 cd -- "$target"
 set -o noclobber

@@ -43,3 +43,6 @@ storage/laravels-timer-process.pid
 /user-frontend/node_modules
 /user-frontend/dist
 /user-frontend/.env.local
+/user-frontend
+/theme/Xboard/assets
+/public/assets/admin

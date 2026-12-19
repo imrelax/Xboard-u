@@ -1,6 +1,6 @@
 services:
   xboard:
-    image: ghcr.io/toto0912/xboard-u:latest
+    image: ghcr.io/imrelax/xboard-u:latest
     restart: unless-stopped
     network_mode: host
     volumes:

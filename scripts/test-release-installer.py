@@ -20,12 +20,12 @@ if pathlib.Path(sys.argv[0]).name == 'docker':
     sys.exit(0)
 url=next(a for a in args if a.startswith('https://'))
 if url.endswith('/releases/latest'):
-    print('https://github.com/Toto0912/Xboard-u/releases/tag/v0.1.0',end='')
+    print('https://github.com/imrelax/Xboard-u/releases/tag/v0.1.0',end='')
     sys.exit(0)
 if os.environ.get('MOCK_DOWNLOAD_FAIL'):
     sys.exit(22)
 def compose(name):
-    return 'services:\n  xboard:\n    image: ghcr.io/toto0912/xboard-u:v0.1.0\n'+('    network_mode: host\n' if name=='compose.host.yaml' else '    ports: ["7001:7001"]\n')
+    return 'services:\n  xboard:\n    image: ghcr.io/imrelax/xboard-u:v0.1.0\n'+('    network_mode: host\n' if name=='compose.host.yaml' else '    ports: ["7001:7001"]\n')
 name=url.rsplit('/',1)[1]
 if name=='SHA256SUMS.txt':
     body=''.join(hashlib.sha256(compose(n).encode()).hexdigest()+'  '+n+'\n' for n in ['compose.yaml','compose.host.yaml'])

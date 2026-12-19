@@ -41,15 +41,15 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and publish both architectures
+      - name: Build and publish Linux x86_64 image
         uses: docker/build-push-action@v7
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: true
-          tags: ghcr.io/toto0912/xboard-u:${{ github.ref_name }}
+          tags: ghcr.io/imrelax/xboard-u:${{ github.ref_name }}
           labels: |
-            org.opencontainers.image.source=https://github.com/Toto0912/Xboard-u
+            org.opencontainers.image.source=https://github.com/imrelax/Xboard-u
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.version=${{ github.ref_name }}
           cache-from: type=gha
@@ -57,12 +57,12 @@ jobs:
           provenance: false
       - name: Smoke test published image
         env:
-          RELEASE_IMAGE: ghcr.io/toto0912/xboard-u:${{ github.ref_name }}
+          RELEASE_IMAGE: ghcr.io/imrelax/xboard-u:${{ github.ref_name }}
         run: bash scripts/smoke-release.sh "$RUNNER_TEMP/release-assets" "$RUNNER_TEMP/panel-smoke"
       - name: Promote validated stable image
         if: env.PRERELEASE == 'false'
         run: |
-          docker buildx imagetools create --tag ghcr.io/toto0912/xboard-u:latest "ghcr.io/toto0912/xboard-u:$GITHUB_REF_NAME"
+          docker buildx imagetools create --tag ghcr.io/imrelax/xboard-u:latest "ghcr.io/imrelax/xboard-u:$GITHUB_REF_NAME"
       - name: Publish or update formal GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
