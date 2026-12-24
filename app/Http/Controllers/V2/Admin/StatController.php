@@ -111,6 +111,49 @@ class StatController extends Controller
     }
 
     /**
+     * Get daily aggregated server traffic for a date range.
+     *
+     * @param Request $request
+     * @return array
+     */
+    public function getDailyTraffic(Request $request)
+    {
+        $data = $request->validate([
+            'start_date' => 'required|date_format:Y-m-d',
+            'end_date' => 'required|date_format:Y-m-d|after_or_equal:start_date',
+        ]);
+        $start = \Carbon\Carbon::parse($data['start_date'])->startOfDay();
+        $end = \Carbon\Carbon::parse($data['end_date'])->startOfDay()->addDay();
+        if ($start->diffInDays($end) > 366) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'end_date' => 'Date range cannot exceed 366 days.',
+            ]);
+        }
+
+        $records = StatServer::query()
+            ->where('record_at', '>=', $start->timestamp)
+            ->where('record_at', '<', $end->timestamp)
+            ->selectRaw('record_at, SUM(u) as upload, SUM(d) as download')
+            ->groupBy('record_at')->orderBy('record_at')->cursor();
+        $days = [];
+        foreach ($records as $record) {
+            $date = date('Y-m-d', (int) $record->record_at);
+            $days[$date] ??= ['upload' => 0, 'download' => 0];
+            $days[$date]['upload'] += (int) $record->upload;
+            $days[$date]['download'] += (int) $record->download;
+        }
+        $result = [];
+        for ($day = $start->copy(); $day->lt($end); $day->addDay()) {
+            $date = $day->toDateString();
+            $upload = $days[$date]['upload'] ?? 0;
+            $download = $days[$date]['download'] ?? 0;
+            $result[] = ['date' => $date, 'upload' => $upload, 'download' => $download,
+                'total' => $upload + $download];
+        }
+        return $this->success($result);
+    }
+
+    /**
      * Get order statistics with filtering and pagination
      *
      * @param Request $request
