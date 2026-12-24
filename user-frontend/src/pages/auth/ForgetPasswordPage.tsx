@@ -47,6 +47,7 @@ export default function ForgetPasswordPage() {
       const captchaPayload = (await captchaRef.current?.getPayload('forget')) ?? {};
       return sendEmailVerify({
         email: email.trim(),
+        purpose: 'reset',
         ...captchaPayload,
       });
     },

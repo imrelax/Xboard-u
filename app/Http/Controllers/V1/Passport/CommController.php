@@ -29,6 +29,15 @@ class CommController extends Controller
         $email = User::normalizeEmail($inputEmail);
 
         $registered = User::byEmail($email)->exists();
+        $purpose = $request->input('purpose');
+
+        // Registration and password reset have opposite account existence requirements.
+        if ($purpose === 'register' && $registered) {
+            return $this->fail([400, __('Email already exists')]);
+        }
+        if ($purpose === 'reset' && !$registered) {
+            return $this->fail([400, __('This email is not registered in the system')]);
+        }
 
         // 检查白名单后缀限制
         if ((int) admin_setting('email_whitelist_enable', 0)) {
@@ -57,7 +66,7 @@ class CommController extends Controller
         ]);
 
         Cache::put(CacheKey::get('EMAIL_VERIFY_CODE', $email), [
-            'code' => $code, 'purpose' => $registered ? 'reset' : 'register',
+            'code' => $code, 'purpose' => $purpose ?? ($registered ? 'reset' : 'register'),
         ], 300);
         return $this->success(true);
     }

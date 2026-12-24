@@ -47,7 +47,7 @@ export async function forgetPassword(
 }
 
 export async function sendEmailVerify(
-  payload: { email: string } & Record<string, string | undefined>,
+  payload: { email: string; purpose?: 'register' | 'reset' } & Record<string, string | undefined>,
 ): Promise<boolean> {
   const res = await apiRequest<boolean>('/passport/comm/sendEmailVerify', {
     method: 'POST',

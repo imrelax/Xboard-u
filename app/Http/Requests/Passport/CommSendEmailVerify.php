@@ -16,7 +16,8 @@ class CommSendEmailVerify extends FormRequest
     public function rules()
     {
         return [
-            'email' => 'required|email:strict|max:64'
+            'email' => 'required|email:strict|max:64',
+            'purpose' => 'nullable|in:register,reset',
         ];
     }
 

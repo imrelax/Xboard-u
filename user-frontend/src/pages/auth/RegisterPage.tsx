@@ -82,6 +82,7 @@ export default function RegisterPage() {
       const captchaPayload = (await captchaRef.current?.getPayload('send_email')) ?? {};
       return sendEmailVerify({
         email: fullEmail,
+        purpose: 'register',
         ...captchaPayload,
       });
     },
