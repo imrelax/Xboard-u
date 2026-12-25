@@ -11,6 +11,7 @@ use App\Models\OrderPaymentReceipt;
 use App\Models\Plan;
 use App\Models\TrafficResetLog;
 use App\Models\User;
+use App\Models\UserBalanceLog;
 use App\Services\Plugin\HookManager;
 use App\Utils\Helper;
 use Brick\Math\BigInteger;
@@ -178,6 +179,14 @@ class OrderService
 
             if (!$this->user->save()) {
                 throw new \RuntimeException('用户信息保存失败');
+            }
+            if ($order->surplus_credit > 0) {
+                UserBalanceLog::record(
+                    $this->user,
+                    (int) $order->surplus_credit,
+                    UserBalanceLog::TYPE_REFUND,
+                    $order->trade_no
+                );
             }
 
             $eventId = match ((int) $order->type) {
@@ -440,8 +449,9 @@ class OrderService
         bool $requireIssuedQuote = false
     )
     {
+        $duplicate = false;
         try {
-            [$order, $shouldDispatch] = DB::transaction(function () use ($callbackNo, $verifiedPaymentId, $transactionNo, $attempt, $verifiedGross, $requireIssuedQuote) {
+            [$order, $shouldDispatch] = DB::transaction(function () use ($callbackNo, $verifiedPaymentId, $transactionNo, $attempt, $verifiedGross, $requireIssuedQuote, &$duplicate) {
                 $order = $this->lockCurrentOrder();
                 if (!$order) {
                     throw new \RuntimeException('Order not found.');
@@ -479,7 +489,16 @@ class OrderService
                     return [$order, false];
                 }
 
-                if ($verifiedPaymentId === null && $callbackNo === 'manual_operation') {
+                if ($verifiedPaymentId === null && $callbackNo !== '' && Order::query()
+                    ->where('callback_no', $callbackNo)
+                    ->whereKeyNot($order->id)
+                    ->lockForUpdate()
+                    ->exists()) {
+                    $duplicate = true;
+                    return [$order, false];
+                }
+
+                if ($verifiedPaymentId === null && ($callbackNo === 'manual_operation' || str_starts_with($callbackNo, 'manual:'))) {
                     PlanService::validateCheckoutCapacity($order);
                 }
                 if ($verifiedPaymentId !== null) {
@@ -503,6 +522,15 @@ class OrderService
             });
 
             $this->order = $order;
+
+            if ($duplicate) {
+                Log::warning('payment notify: duplicate callback_no bound to another order', [
+                    'trade_no' => $order->trade_no,
+                    'order_id' => $order->id,
+                    'callback_no' => $callbackNo,
+                ]);
+                return false;
+            }
 
             if ($shouldDispatch) {
                 OrderHandleJob::dispatchSync($order->trade_no);
@@ -536,7 +564,7 @@ class OrderService
                 }
                 if ($order->balance_amount > 0) {
                     $userService = new UserService();
-                    if (!$userService->addBalance($order->user_id, $order->balance_amount)) {
+                    if (!$userService->addBalance($order->user_id, $order->balance_amount, UserBalanceLog::TYPE_REFUND, $order->trade_no)) {
                         throw new \RuntimeException('Failed to add balance.');
                     }
                 }
@@ -637,13 +665,13 @@ class OrderService
         $remainingBalance = $user->balance - $this->order->total_amount;
 
         if ($remainingBalance >= 0) {
-            if (!$userService->addBalance($this->order->user_id, -$this->order->total_amount)) {
+            if (!$userService->addBalance($this->order->user_id, -$this->order->total_amount, UserBalanceLog::TYPE_PAYMENT, $this->order->trade_no)) {
                 throw new ApiException(__('Insufficient balance'));
             }
             $this->order->balance_amount = $this->order->total_amount;
             $this->order->total_amount = 0;
         } else {
-            if (!$userService->addBalance($this->order->user_id, -$user->balance)) {
+            if (!$userService->addBalance($this->order->user_id, -$user->balance, UserBalanceLog::TYPE_PAYMENT, $this->order->trade_no)) {
                 throw new ApiException(__('Insufficient balance'));
             }
             $this->order->balance_amount = $user->balance;

@@ -157,8 +157,12 @@ class XboardInstall extends Command
             $this->call('config:cache');
             Artisan::call('cache:clear');
             $this->info('正在导入数据库请稍等...');
-            Artisan::call("migrate", ['--force' => true]);
-            $this->info(Artisan::output());
+            $migrationExitCode = Artisan::call('migrate', ['--force' => true]);
+            $migrationOutput = Artisan::output();
+            $this->line($migrationOutput);
+            if ($migrationExitCode !== self::SUCCESS) {
+                throw new \RuntimeException('数据库迁移失败，安装已停止。请修复迁移后重新运行安装。');
+            }
             $this->info('数据库导入完成');
             $this->info('开始注册管理员账号');
             if (!self::registerAdmin($email, $password)) {
@@ -182,7 +186,8 @@ class XboardInstall extends Command
             }
             Artisan::call('config:clear');
         } catch (\Exception $e) {
-            $this->error($e);
+            $this->error($e->getMessage());
+            return self::FAILURE;
         }
     }
 

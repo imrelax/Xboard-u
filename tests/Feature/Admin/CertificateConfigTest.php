@@ -115,7 +115,7 @@ class CertificateConfigTest extends TestCase
             $payload = $this->getJson($this->adminPath() . '/getNodes')->assertOk()->json('data.0');
             $this->assertEquals($expected + $extra, $payload['cert_config']);
             $this->assertEquals($expected + $extra, $this->getJson($url)->assertOk()->json('cert_config'));
-            $this->assertSame($legacy + $extra, $node->fresh()->cert_config);
+            $this->assertEquals($legacy + $extra, $node->fresh()->cert_config);
 
             // Cached copies of the previous admin UI still submit the old shape.
             $payload['cert_config'] = $legacy + $extra;

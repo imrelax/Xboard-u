@@ -12,6 +12,7 @@ use App\Models\OrderPaymentAttempt;
 use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\User;
+use App\Models\UserBalanceLog;
 use App\Services\CouponService;
 use App\Services\OrderService;
 use App\Services\PaymentService;
@@ -99,13 +100,13 @@ class OrderController extends Controller
         $remainingBalance = $user->balance - $order->total_amount;
 
         if ($remainingBalance > 0) {
-            if (!$userService->addBalance($order->user_id, -$order->total_amount)) {
+            if (!$userService->addBalance($order->user_id, -$order->total_amount, UserBalanceLog::TYPE_PAYMENT, $order->trade_no)) {
                 throw new ApiException(__('Insufficient balance'));
             }
             $order->balance_amount = $order->total_amount;
             $order->total_amount = 0;
         } else {
-            if (!$userService->addBalance($order->user_id, -$user->balance)) {
+            if (!$userService->addBalance($order->user_id, -$user->balance, UserBalanceLog::TYPE_PAYMENT, $order->trade_no)) {
                 throw new ApiException(__('Insufficient balance'));
             }
             $order->balance_amount = $user->balance;

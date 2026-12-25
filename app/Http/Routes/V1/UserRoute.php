@@ -14,6 +14,8 @@ use App\Http\Controllers\V1\User\StatController;
 use App\Http\Controllers\V1\User\TelegramController;
 use App\Http\Controllers\V1\User\TicketController;
 use App\Http\Controllers\V1\User\UserController;
+use App\Http\Controllers\V1\User\WithdrawalController;
+use App\Http\Controllers\V1\User\CommissionBalanceLogController;
 use Illuminate\Contracts\Routing\Registrar;
 
 class UserRoute
@@ -33,6 +35,7 @@ class UserRoute
             $router->get('/getStat', [UserController::class, 'getStat']);
             $router->get('/checkLogin', [UserController::class, 'checkLogin']);
             $router->post('/transfer', [UserController::class, 'transfer']);
+            $router->get('/commission/log/fetch', [CommissionBalanceLogController::class, 'fetch']);
             $router->post('/getQuickLoginUrl', [UserController::class, 'getQuickLoginUrl']);
             $router->get('/getActiveSession', [UserController::class, 'getActiveSession']);
             $router->post('/removeActiveSession', [UserController::class, 'removeActiveSession']);
@@ -58,6 +61,12 @@ class UserRoute
             $router->post('/ticket/save', [TicketController::class, 'save']);
             $router->get('/ticket/fetch', [TicketController::class, 'fetch']);
             $router->post('/ticket/withdraw', [TicketController::class, 'withdraw']);
+            // Commission withdrawal lifecycle
+            $router->post('/withdrawal/create', [WithdrawalController::class, 'create']);
+            $router->get('/withdrawal/fetch', [WithdrawalController::class, 'fetch']);
+            $router->get('/withdrawal/detail', [WithdrawalController::class, 'detail']);
+            $router->post('/withdrawal/cancel', [WithdrawalController::class, 'cancel']);
+            $router->post('/withdrawal/reply', [WithdrawalController::class, 'reply']);
             // Server
             $router->get('/server/fetch', [ServerController::class, 'fetch']);
             // Coupon

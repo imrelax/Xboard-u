@@ -10,6 +10,7 @@ use App\Models\GiftCardUsage;
 use App\Models\Plan;
 use App\Models\TrafficResetLog;
 use App\Models\User;
+use App\Models\UserBalanceLog;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -199,7 +200,7 @@ class GiftCardService
         $userService = app(UserService::class);
 
         if (isset($rewards['balance']) && $rewards['balance'] > 0) {
-            if (!$userService->addBalance($this->user->id, $rewards['balance'])) {
+            if (!$userService->addBalance($this->user->id, $rewards['balance'], UserBalanceLog::TYPE_GIFT_CARD)) {
                 throw new ApiException('余额发放失败');
             }
         }
@@ -258,7 +259,7 @@ class GiftCardService
         if (isset($rewards['balance']) && $rewards['balance'] > 0) {
             $inviteBalance = intval($rewards['balance'] * $rate);
             if ($inviteBalance > 0) {
-                if (!$userService->addBalance($inviteUser->id, $inviteBalance)) {
+                if (!$userService->addBalance($inviteUser->id, $inviteBalance, UserBalanceLog::TYPE_GIFT_CARD)) {
                     throw new ApiException('邀请人余额发放失败');
                 }
                 $inviteRewards['balance'] = $inviteBalance;

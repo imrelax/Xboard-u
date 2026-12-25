@@ -139,6 +139,7 @@
     "userManagement": "用户管理",
     "userManage": "用户管理",
     "ticketManagement": "工单管理",
+    "withdrawalManagement": "佣金提现",
     "trafficResetLogs": "流量重置日志"
   },
   "search": {
@@ -1231,6 +1232,23 @@
       "pending": "待回复",
       "replied": "已回复",
       "closed": "已关闭"
+    }
+  },
+  "withdrawal": {
+    "title": "佣金提现管理",
+    "subtitle": "独立审核佣金申请，并单独登记实际打款结果。",
+    "allStatuses": "全部状态",
+    "searchEmail": "按用户邮箱搜索",
+    "search": "查询",
+    "empty": "暂无提现申请",
+    "detailTitle": "提现申请 #{{id}}",
+    "statuses": {
+      "pending_review": "待审核",
+      "pending_payment": "审核通过，待打款",
+      "payment_failed": "打款失败",
+      "paid": "已打款",
+      "rejected": "审核拒绝",
+      "cancelled": "已取消"
     }
   }
 }

@@ -32,8 +32,13 @@ class XboardUpdate extends Command
     public function handle()
     {
         $this->info('正在导入数据库请稍等...');
-        Artisan::call("migrate", ['--force' => true]);
-        $this->info(Artisan::output());
+        $migrationExitCode = Artisan::call('migrate', ['--force' => true]);
+        $migrationOutput = Artisan::output();
+        $this->line($migrationOutput);
+        if ($migrationExitCode !== self::SUCCESS) {
+            $this->error('数据库迁移失败，已停止后续更新步骤。请修复迁移后重新运行 xboard:update。');
+            return self::FAILURE;
+        }
         $this->info('正在检查并安装默认插件...');
         PluginManager::installDefaultPlugins();
         $this->info('默认插件检查完成');

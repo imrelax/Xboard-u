@@ -4,6 +4,7 @@ namespace App\Http\Routes\V2;
 use App\Http\Controllers\V2\Admin\ConfigController;
 use App\Http\Controllers\V2\Admin\UpdateController;
 use App\Http\Controllers\V2\Admin\MailTemplateController;
+use App\Http\Controllers\V2\Admin\MailLogController;
 use App\Http\Controllers\V2\Admin\PlanController;
 use App\Http\Controllers\V2\Admin\Server\GroupController;
 use App\Http\Controllers\V2\Admin\Server\RouteController;
@@ -11,6 +12,9 @@ use App\Http\Controllers\V2\Admin\Server\ManageController;
 use App\Http\Controllers\V2\Admin\Server\MachineController;
 use App\Http\Controllers\V2\Admin\OrderController;
 use App\Http\Controllers\V2\Admin\UserController;
+use App\Http\Controllers\V2\Admin\UserBalanceLogController;
+use App\Http\Controllers\V2\Admin\CommissionBalanceLogController;
+use App\Http\Controllers\V2\Admin\WithdrawalController;
 use App\Http\Controllers\V2\Admin\StatController;
 use App\Http\Controllers\V2\Admin\NoticeController;
 use App\Http\Controllers\V2\Admin\TicketController;
@@ -52,6 +56,13 @@ class AdminRoute
                 $router->post('/save', [MailTemplateController::class, 'save']);
                 $router->post('/reset', [MailTemplateController::class, 'reset']);
                 $router->post('/test', [MailTemplateController::class, 'test']);
+            });
+
+            // Mail sending logs
+            $router->group([
+                'prefix' => 'mail/log'
+            ], function ($router) {
+                $router->get('/fetch', [MailLogController::class, 'fetch']);
             });
 
             // Plan
@@ -128,6 +139,8 @@ class AdminRoute
                 'prefix' => 'user'
             ], function ($router) {
                 $router->any('/fetch', [UserController::class, 'fetch']);
+                $router->post('/balance/log/fetch', [UserBalanceLogController::class, 'fetch']);
+                $router->post('/commission/log/fetch', [CommissionBalanceLogController::class, 'fetch']);
                 $router->post('/update', [UserController::class, 'update']);
                 $router->get('/getUserInfoById', [UserController::class, 'getUserInfoById']);
                 $router->post('/generate', [UserController::class, 'generate']);
@@ -174,6 +187,18 @@ class AdminRoute
                 $router->any('/fetch', [TicketController::class, 'fetch']);
                 $router->post('/reply', [TicketController::class, 'reply']);
                 $router->post('/close', [TicketController::class, 'close']);
+            });
+
+            // Commission withdrawal lifecycle
+            $router->group([
+                'prefix' => 'withdrawal'
+            ], function ($router) {
+                $router->get('/fetch', [WithdrawalController::class, 'fetch']);
+                $router->get('/detail', [WithdrawalController::class, 'detail']);
+                $router->post('/review', [WithdrawalController::class, 'review']);
+                $router->post('/payment', [WithdrawalController::class, 'payment']);
+                $router->get('/{id}/messages', [WithdrawalController::class, 'messages']);
+                $router->post('/{id}/reply', [WithdrawalController::class, 'reply']);
             });
 
             // Coupon

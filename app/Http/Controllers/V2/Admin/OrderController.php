@@ -13,6 +13,7 @@ use App\Services\PlanService;
 use App\Services\UserService;
 use App\Utils\Helper;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
@@ -172,8 +173,11 @@ class OrderController extends Controller
         if ($order->status !== 0)
             return $this->fail([400, '只能对待支付的订单进行操作']);
 
+        $admin = $request->user() ?? Auth::guard('sanctum')->user();
+        $adminId = $admin instanceof User ? (int) $admin->id : 0;
+
         $orderService = new OrderService($order);
-        if (!$orderService->paid('manual_operation')) {
+        if (!$orderService->paid('manual:' . $adminId . ':' . $order->trade_no)) {
             return $this->fail([500, '更新失败']);
         }
         return $this->success(true);

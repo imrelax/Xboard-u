@@ -139,6 +139,7 @@
     "userManagement": "Users",
     "userManage": "Users",
     "ticketManagement": "Tickets",
+    "withdrawalManagement": "Commission Withdrawals",
     "trafficResetLogs": "Traffic Reset Logs"
   },
   "search": {
@@ -1231,6 +1232,23 @@
       "pending": "Pending",
       "replied": "Replied",
       "closed": "Closed"
+    }
+  },
+  "withdrawal": {
+    "title": "Commission withdrawals",
+    "subtitle": "Review commission requests and record completed payments separately.",
+    "allStatuses": "All statuses",
+    "searchEmail": "Search by user email",
+    "search": "Search",
+    "empty": "No withdrawal requests",
+    "detailTitle": "Withdrawal #{{id}}",
+    "statuses": {
+      "pending_review": "Pending review",
+      "pending_payment": "Approved, awaiting payment",
+      "payment_failed": "Payment failed",
+      "paid": "Paid",
+      "rejected": "Rejected",
+      "cancelled": "Cancelled"
     }
   }
 }

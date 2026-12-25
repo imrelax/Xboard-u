@@ -45,6 +45,8 @@ export interface UserCommConfig {
   stripe_pk?: string | null;
   withdraw_methods: string[];
   withdraw_close: number;
+  withdraw_limit: number;
+  withdraw_amount_unit: 'cent';
   currency: string;
   currency_symbol: string;
   commission_distribution_enable: number;
