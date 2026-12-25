@@ -449,8 +449,9 @@ class OrderService
         bool $requireIssuedQuote = false
     )
     {
+        $duplicate = false;
         try {
-            [$order, $shouldDispatch] = DB::transaction(function () use ($callbackNo, $verifiedPaymentId, $transactionNo, $attempt, $verifiedGross, $requireIssuedQuote) {
+            [$order, $shouldDispatch] = DB::transaction(function () use ($callbackNo, $verifiedPaymentId, $transactionNo, $attempt, $verifiedGross, $requireIssuedQuote, &$duplicate) {
                 $order = $this->lockCurrentOrder();
                 if (!$order) {
                     throw new \RuntimeException('Order not found.');
@@ -488,7 +489,16 @@ class OrderService
                     return [$order, false];
                 }
 
-                if ($verifiedPaymentId === null && $callbackNo === 'manual_operation') {
+                if ($verifiedPaymentId === null && $callbackNo !== '' && Order::query()
+                    ->where('callback_no', $callbackNo)
+                    ->whereKeyNot($order->id)
+                    ->lockForUpdate()
+                    ->exists()) {
+                    $duplicate = true;
+                    return [$order, false];
+                }
+
+                if ($verifiedPaymentId === null && ($callbackNo === 'manual_operation' || str_starts_with($callbackNo, 'manual:'))) {
                     PlanService::validateCheckoutCapacity($order);
                 }
                 if ($verifiedPaymentId !== null) {
@@ -512,6 +522,15 @@ class OrderService
             });
 
             $this->order = $order;
+
+            if ($duplicate) {
+                Log::warning('payment notify: duplicate callback_no bound to another order', [
+                    'trade_no' => $order->trade_no,
+                    'order_id' => $order->id,
+                    'callback_no' => $callbackNo,
+                ]);
+                return false;
+            }
 
             if ($shouldDispatch) {
                 OrderHandleJob::dispatchSync($order->trade_no);
