@@ -15,7 +15,7 @@ class UserBalanceLogController extends Controller
             'current' => ['sometimes', 'integer', 'min:1'],
             'page_size' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'user_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
-            'type' => ['sometimes', 'nullable', 'in:recharge,payment,refund,gift_card,admin_adjustment,other'],
+            'type' => ['sometimes', 'nullable', 'in:recharge,payment,refund,gift_card,admin_adjustment,commission_transfer,other'],
             'start_date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             'end_date' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
         ]);

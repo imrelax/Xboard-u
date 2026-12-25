@@ -214,7 +214,7 @@ class UserController extends Controller
                 if (!$user->save()) {
                     throw new \Exception(__('Transfer failed'));
                 }
-                UserBalanceLog::record($user, (int) $amount, UserBalanceLog::TYPE_OTHER);
+                UserBalanceLog::record($user, (int) $amount, UserBalanceLog::TYPE_COMMISSION_TRANSFER);
             });
         } catch (\Exception $e) {
             return $this->fail([400, $e->getMessage()]);

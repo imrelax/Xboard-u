@@ -19,6 +19,7 @@ class UserBalanceLog extends Model
     public const TYPE_REFUND = 'refund';
     public const TYPE_GIFT_CARD = 'gift_card';
     public const TYPE_ADMIN_ADJUSTMENT = 'admin_adjustment';
+    public const TYPE_COMMISSION_TRANSFER = 'commission_transfer';
     public const TYPE_OTHER = 'other';
 
     public static function record(User $user, int $amount, string $type = self::TYPE_OTHER, ?string $orderNo = null): ?self
