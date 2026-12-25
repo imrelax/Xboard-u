@@ -33,7 +33,7 @@ return new class extends Migration
             });
         } else {
             $legacyIntegerStatus = Schema::hasColumn('v2_withdrawal', 'status')
-                && in_array(Schema::getColumnType('v2_withdrawal', 'status'), ['integer', 'tinyint', 'smallint', 'bigint'], true);
+                && in_array(Schema::getColumnType('v2_withdrawal', 'status'), ['int', 'integer', 'tinyint', 'smallint', 'mediumint', 'bigint'], true);
 
             if ($legacyIntegerStatus && !Schema::hasColumn('v2_withdrawal', 'legacy_status')) {
                 Schema::table('v2_withdrawal', function (Blueprint $table) {
