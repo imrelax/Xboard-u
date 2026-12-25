@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Plan;
 use App\Models\Server;
 use App\Models\User;
+use App\Models\UserBalanceLog;
 use App\Services\Plugin\HookManager;
 use App\Services\TrafficResetService;
 use App\Models\TrafficResetLog;
@@ -88,20 +89,25 @@ class UserService
         return User::all();
     }
 
-    public function addBalance(int $userId, int $balance): bool
+    public function addBalance(int $userId, int $balance, string $type = UserBalanceLog::TYPE_OTHER, ?string $orderNo = null): bool
     {
-        $user = User::lockForUpdate()->find($userId);
-        if (!$user) {
-            return false;
-        }
-        $user->balance = $user->balance + $balance;
-        if ($user->balance < 0) {
-            return false;
-        }
-        if (!$user->save()) {
-            return false;
-        }
-        return true;
+        return DB::transaction(function () use ($userId, $balance, $type, $orderNo) {
+            $user = User::lockForUpdate()->find($userId);
+            if (!$user) {
+                return false;
+            }
+
+            $user->balance = (int) $user->balance + $balance;
+            if ($user->balance < 0) {
+                return false;
+            }
+            if (!$user->save()) {
+                return false;
+            }
+
+            UserBalanceLog::record($user, $balance, $type, $orderNo);
+            return true;
+        }, 3);
     }
 
     public function isNotCompleteOrderByUserId(int $userId): bool

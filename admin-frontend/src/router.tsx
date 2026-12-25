@@ -23,6 +23,7 @@ const TrafficResetLogsPage = lazy(() => import('@/pages/TrafficResetLogsPage'));
 const NoticeManagePage = lazy(() => import('@/pages/NoticeManagePage'));
 const KnowledgeManagePage = lazy(() => import('@/pages/KnowledgeManagePage'));
 const TicketManagePage = lazy(() => import('@/pages/TicketManagePage'));
+const WithdrawalManagePage = lazy(() => import('@/pages/WithdrawalManagePage'));
 const ErrorPage = lazy(() => import('@/pages/ErrorPage'));
 
 function LazyFallback() {
@@ -56,6 +57,7 @@ const pages = {
   '/config/notice': <NoticeManagePage />,
   '/config/knowledge': <KnowledgeManagePage />,
   '/user/ticket': <TicketManagePage />,
+  '/user/withdrawals': <WithdrawalManagePage />,
 };
 
 export type AdminHref = keyof typeof pages;

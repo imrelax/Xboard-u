@@ -19,6 +19,7 @@ import {
   Sliders,
   Ticket,
   Users,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -170,6 +171,12 @@ export const ADMIN_NAVIGATION: NavItem[] = [
         titleKey: 'nav.ticketManagement',
         href: '/user/ticket',
         icon: MessageSquare,
+      },
+      {
+        id: 'withdrawal-management',
+        titleKey: 'nav.withdrawalManagement',
+        href: '/user/withdrawals',
+        icon: Wallet,
       },
       {
         id: 'traffic-reset-logs',

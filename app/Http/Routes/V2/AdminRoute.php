@@ -12,6 +12,8 @@ use App\Http\Controllers\V2\Admin\Server\ManageController;
 use App\Http\Controllers\V2\Admin\Server\MachineController;
 use App\Http\Controllers\V2\Admin\OrderController;
 use App\Http\Controllers\V2\Admin\UserController;
+use App\Http\Controllers\V2\Admin\UserBalanceLogController;
+use App\Http\Controllers\V2\Admin\WithdrawalController;
 use App\Http\Controllers\V2\Admin\StatController;
 use App\Http\Controllers\V2\Admin\NoticeController;
 use App\Http\Controllers\V2\Admin\TicketController;
@@ -136,6 +138,7 @@ class AdminRoute
                 'prefix' => 'user'
             ], function ($router) {
                 $router->any('/fetch', [UserController::class, 'fetch']);
+                $router->post('/balance/log/fetch', [UserBalanceLogController::class, 'fetch']);
                 $router->post('/update', [UserController::class, 'update']);
                 $router->get('/getUserInfoById', [UserController::class, 'getUserInfoById']);
                 $router->post('/generate', [UserController::class, 'generate']);
@@ -182,6 +185,18 @@ class AdminRoute
                 $router->any('/fetch', [TicketController::class, 'fetch']);
                 $router->post('/reply', [TicketController::class, 'reply']);
                 $router->post('/close', [TicketController::class, 'close']);
+            });
+
+            // Commission withdrawal lifecycle
+            $router->group([
+                'prefix' => 'withdrawal'
+            ], function ($router) {
+                $router->get('/fetch', [WithdrawalController::class, 'fetch']);
+                $router->get('/detail', [WithdrawalController::class, 'detail']);
+                $router->post('/review', [WithdrawalController::class, 'review']);
+                $router->post('/payment', [WithdrawalController::class, 'payment']);
+                $router->get('/{id}/messages', [WithdrawalController::class, 'messages']);
+                $router->post('/{id}/reply', [WithdrawalController::class, 'reply']);
             });
 
             // Coupon

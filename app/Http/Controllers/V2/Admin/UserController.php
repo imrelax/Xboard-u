@@ -10,6 +10,7 @@ use App\Http\Requests\Admin\UserUpdate;
 use App\Jobs\SendEmailJob;
 use App\Models\Plan;
 use App\Models\User;
+use App\Models\UserBalanceLog;
 use App\Services\AuthService;
 use App\Services\NodeSyncService;
 use App\Services\Plugin\HookManager;
@@ -305,7 +306,7 @@ class UserController extends Controller
     public function update(UserUpdate $request)
     {
         try {
-            if ($request->hasAny(['password', 'invite_user_email', 'expected_balance', 'expected_commission_balance'])) {
+            if ($request->hasAny(['password', 'invite_user_email', 'balance', 'expected_balance', 'expected_commission_balance'])) {
                 return DB::transaction(fn () => $this->updateUser($request, true), 3);
             }
             return $this->updateUser($request);
@@ -382,7 +383,7 @@ class UserController extends Controller
         }
 
         $params = HookManager::filter('admin.user.update.params', $params, $request, $user);
-        if (!$lockUser && (array_key_exists('invite_user_id', $params) || isset($params['password']))) {
+        if (!$lockUser && (array_key_exists('invite_user_id', $params) || isset($params['password']) || array_key_exists('balance', $params))) {
             // A plugin can add an inviter to an otherwise ordinary edit.
             return DB::transaction(function () use ($user, $params, $request) {
                 $lockedUser = User::lockForUpdate()->findOrFail($user->id);
@@ -408,10 +409,15 @@ class UserController extends Controller
             'request' => $request,
         ]);
 
+        $balanceBefore = (int) $user->balance;
         $user->fill($params);
+        $balanceChanged = $user->isDirty('balance');
         $revokeSessions = $user->isDirty('password');
         if (!$user->save()) {
             throw new \RuntimeException('User update failed');
+        }
+        if ($balanceChanged) {
+            UserBalanceLog::record($user, (int) $user->balance - $balanceBefore, UserBalanceLog::TYPE_ADMIN_ADJUSTMENT);
         }
         if ($revokeSessions) {
             (new AuthService($user))->removeAllSessions();

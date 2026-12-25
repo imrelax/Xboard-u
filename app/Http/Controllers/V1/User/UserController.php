@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\Plan;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Models\UserBalanceLog;
 use App\Services\Auth\LoginService;
 use App\Services\AuthService;
 use App\Services\PlanService;
@@ -213,6 +214,7 @@ class UserController extends Controller
                 if (!$user->save()) {
                     throw new \Exception(__('Transfer failed'));
                 }
+                UserBalanceLog::record($user, (int) $amount, UserBalanceLog::TYPE_OTHER);
             });
         } catch (\Exception $e) {
             return $this->fail([400, $e->getMessage()]);
