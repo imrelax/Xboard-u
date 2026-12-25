@@ -4,6 +4,7 @@ namespace App\Http\Routes\V2;
 use App\Http\Controllers\V2\Admin\ConfigController;
 use App\Http\Controllers\V2\Admin\UpdateController;
 use App\Http\Controllers\V2\Admin\MailTemplateController;
+use App\Http\Controllers\V2\Admin\MailLogController;
 use App\Http\Controllers\V2\Admin\PlanController;
 use App\Http\Controllers\V2\Admin\Server\GroupController;
 use App\Http\Controllers\V2\Admin\Server\RouteController;
@@ -52,6 +53,13 @@ class AdminRoute
                 $router->post('/save', [MailTemplateController::class, 'save']);
                 $router->post('/reset', [MailTemplateController::class, 'reset']);
                 $router->post('/test', [MailTemplateController::class, 'test']);
+            });
+
+            // Mail sending logs
+            $router->group([
+                'prefix' => 'mail/log'
+            ], function ($router) {
+                $router->get('/fetch', [MailLogController::class, 'fetch']);
             });
 
             // Plan
