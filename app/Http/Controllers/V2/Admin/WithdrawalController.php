@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\Withdrawal;
 use App\Models\WithdrawalEvent;
 use App\Models\WithdrawalMessage;
+use App\Models\CommissionBalanceLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -74,6 +75,7 @@ class WithdrawalController extends Controller
                 if (!$user) return 'missing_user';
                 $user->commission_balance = (int) $user->commission_balance + (int) $withdrawal->amount;
                 $user->save();
+                CommissionBalanceLog::record($user, (int) $withdrawal->amount, CommissionBalanceLog::TYPE_WITHDRAWAL_RETURN, (string) $withdrawal->id, '提现审核拒绝，佣金退回');
                 $withdrawal->status = Withdrawal::STATUS_REJECTED;
                 $title = '审核拒绝';
                 $description = trim((string) $request->input('remark'));

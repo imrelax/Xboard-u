@@ -13,6 +13,7 @@ use App\Http\Controllers\V2\Admin\Server\MachineController;
 use App\Http\Controllers\V2\Admin\OrderController;
 use App\Http\Controllers\V2\Admin\UserController;
 use App\Http\Controllers\V2\Admin\UserBalanceLogController;
+use App\Http\Controllers\V2\Admin\CommissionBalanceLogController;
 use App\Http\Controllers\V2\Admin\WithdrawalController;
 use App\Http\Controllers\V2\Admin\StatController;
 use App\Http\Controllers\V2\Admin\NoticeController;
@@ -139,6 +140,7 @@ class AdminRoute
             ], function ($router) {
                 $router->any('/fetch', [UserController::class, 'fetch']);
                 $router->post('/balance/log/fetch', [UserBalanceLogController::class, 'fetch']);
+                $router->post('/commission/log/fetch', [CommissionBalanceLogController::class, 'fetch']);
                 $router->post('/update', [UserController::class, 'update']);
                 $router->get('/getUserInfoById', [UserController::class, 'getUserInfoById']);
                 $router->post('/generate', [UserController::class, 'generate']);

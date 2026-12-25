@@ -11,6 +11,7 @@ use App\Jobs\SendEmailJob;
 use App\Models\Plan;
 use App\Models\User;
 use App\Models\UserBalanceLog;
+use App\Models\CommissionBalanceLog;
 use App\Services\AuthService;
 use App\Services\NodeSyncService;
 use App\Services\Plugin\HookManager;
@@ -383,7 +384,7 @@ class UserController extends Controller
         }
 
         $params = HookManager::filter('admin.user.update.params', $params, $request, $user);
-        if (!$lockUser && (array_key_exists('invite_user_id', $params) || isset($params['password']) || array_key_exists('balance', $params))) {
+        if (!$lockUser && (array_key_exists('invite_user_id', $params) || isset($params['password']) || array_key_exists('balance', $params) || array_key_exists('commission_balance', $params))) {
             // A plugin can add an inviter to an otherwise ordinary edit.
             return DB::transaction(function () use ($user, $params, $request) {
                 $lockedUser = User::lockForUpdate()->findOrFail($user->id);
@@ -410,14 +411,19 @@ class UserController extends Controller
         ]);
 
         $balanceBefore = (int) $user->balance;
+        $commissionBalanceBefore = (int) $user->commission_balance;
         $user->fill($params);
         $balanceChanged = $user->isDirty('balance');
+        $commissionBalanceChanged = $user->isDirty('commission_balance');
         $revokeSessions = $user->isDirty('password');
         if (!$user->save()) {
             throw new \RuntimeException('User update failed');
         }
         if ($balanceChanged) {
             UserBalanceLog::record($user, (int) $user->balance - $balanceBefore, UserBalanceLog::TYPE_ADMIN_ADJUSTMENT);
+        }
+        if ($commissionBalanceChanged) {
+            CommissionBalanceLog::record($user, (int) $user->commission_balance - $commissionBalanceBefore, CommissionBalanceLog::TYPE_ADMIN_ADJUSTMENT, null, '管理员调整佣金余额');
         }
         if ($revokeSessions) {
             (new AuthService($user))->removeAllSessions();

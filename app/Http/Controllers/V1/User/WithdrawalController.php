@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\Withdrawal;
 use App\Models\WithdrawalEvent;
 use App\Models\WithdrawalMessage;
+use App\Models\CommissionBalanceLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -112,6 +113,7 @@ class WithdrawalController extends Controller
                 'created_at' => time(),
                 'updated_at' => time(),
             ]);
+            CommissionBalanceLog::record($user, -$amount, CommissionBalanceLog::TYPE_WITHDRAWAL, (string) $withdrawal->id, '提交提现申请，佣金暂扣');
             $this->addEvent($withdrawal, 'submitted', Withdrawal::STATUS_PENDING_REVIEW, '申请已提交', '提现申请已提交，等待审核', 'user', $user->id, [
                 'minimum_amount' => $limit,
             ]);
@@ -153,6 +155,7 @@ class WithdrawalController extends Controller
             if (!$user) return 'missing';
             $user->commission_balance = (int) $user->commission_balance + (int) $withdrawal->amount;
             $user->save();
+            CommissionBalanceLog::record($user, (int) $withdrawal->amount, CommissionBalanceLog::TYPE_WITHDRAWAL_RETURN, (string) $withdrawal->id, '取消提现，佣金退回');
             $withdrawal->status = Withdrawal::STATUS_CANCELLED;
             $withdrawal->updated_at = time();
             $withdrawal->save();

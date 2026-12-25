@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\CommissionLog;
+use App\Models\CommissionBalanceLog;
 use Illuminate\Console\Command;
 use App\Models\Order;
 use App\Models\User;
@@ -113,6 +114,9 @@ class CheckCommission extends Command
             if (!$commissionBalance) continue;
             if ($inviter->increment($wallet, $commissionBalance) === false) {
                 throw new \RuntimeException("Failed to credit commission for user {$inviter->id}");
+            }
+            if ($wallet === 'commission_balance') {
+                CommissionBalanceLog::record($inviter, $commissionBalance, CommissionBalanceLog::TYPE_EARNING, $order->trade_no, '订单佣金入账');
             }
             $log = new CommissionLog([
                 'invite_user_id' => $inviter->id,

@@ -11,6 +11,7 @@ use App\Models\Plan;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\UserBalanceLog;
+use App\Models\CommissionBalanceLog;
 use App\Services\Auth\LoginService;
 use App\Services\AuthService;
 use App\Services\PlanService;
@@ -215,6 +216,7 @@ class UserController extends Controller
                     throw new \Exception(__('Transfer failed'));
                 }
                 UserBalanceLog::record($user, (int) $amount, UserBalanceLog::TYPE_COMMISSION_TRANSFER);
+                CommissionBalanceLog::record($user, -(int) $amount, CommissionBalanceLog::TYPE_TRANSFER, null, '转入普通余额');
             });
         } catch (\Exception $e) {
             return $this->fail([400, $e->getMessage()]);
