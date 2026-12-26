@@ -7,8 +7,18 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration {
     public function up(): void
     {
+        // Older deployments shipped an unrelated v2_user_login_log table (id, user_id, ip,
+        // user_agent, method, timestamps) with no code left referencing it, so keep its rows
+        // under a legacy name instead of letting it block the new schema.
         if (Schema::hasTable('v2_user_login_log')) {
-            return;
+            if (Schema::hasColumn('v2_user_login_log', 'login_at')) {
+                return;
+            }
+            $legacy = 'v2_user_login_log_legacy';
+            if (Schema::hasTable($legacy)) {
+                $legacy .= '_' . date('YmdHis');
+            }
+            Schema::rename('v2_user_login_log', $legacy);
         }
 
         Schema::create('v2_user_login_log', function (Blueprint $table) {
