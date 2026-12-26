@@ -46,7 +46,7 @@ class RegisterService
 
         // 检查验证码
         $captchaService = app(CaptchaService::class);
-        [$captchaValid, $captchaError] = $captchaService->verify($request);
+        [$captchaValid, $captchaError] = $captchaService->verifyForScope($request, 'user_register');
         if (!$captchaValid) {
             return [false, $captchaError];
         }

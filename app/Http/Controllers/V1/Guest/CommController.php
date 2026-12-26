@@ -4,6 +4,7 @@ namespace App\Http\Controllers\V1\Guest;
 
 use App\Http\Controllers\Controller;
 use App\Services\Plugin\HookManager;
+use App\Services\CaptchaService;
 use App\Utils\Helper;
 use Illuminate\Support\Facades\Http;
 
@@ -19,6 +20,8 @@ class CommController extends Controller
                 ? Helper::getEmailSuffix()
                 : 0,
             'is_captcha' => (int) admin_setting('captcha_enable', 0) ? 1 : 0,
+            'captcha_scopes' => app(CaptchaService::class)->getPublicScopes(),
+            'captcha_entry_pass_ttl' => app(CaptchaService::class)->entryPassTtl(),
             'captcha_type' => admin_setting('captcha_type', 'recaptcha'),
             'recaptcha_site_key' => admin_setting('recaptcha_site_key'),
             'recaptcha_v3_site_key' => admin_setting('recaptcha_v3_site_key'),

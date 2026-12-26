@@ -3,6 +3,7 @@ namespace App\Http\Routes\V2;
 
 use App\Http\Controllers\V1\Passport\AuthController;
 use App\Http\Controllers\V1\Passport\CommController;
+use App\Http\Controllers\V2\Passport\CaptchaConfigController;
 use Illuminate\Contracts\Routing\Registrar;
 
 class PassportRoute
@@ -22,6 +23,7 @@ class PassportRoute
             // Comm
             $router->post('/comm/sendEmailVerify', [CommController::class, 'sendEmailVerify']);
             $router->post('/comm/pv', [CommController::class, 'pv']);
+            $router->get('/captcha/config', [CaptchaConfigController::class, 'fetch']);
         });
     }
 }

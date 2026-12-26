@@ -18,18 +18,17 @@ class CommController extends Controller
 
     public function sendEmailVerify(CommSendEmailVerify $request)
     {
-                // 验证人机验证码
-        $captchaService = app(CaptchaService::class);
-        [$captchaValid, $captchaError] = $captchaService->verify($request);
-        if (!$captchaValid) {
-            return $this->fail($captchaError);
-        }
-
         $inputEmail = $request->input('email');
         $email = User::normalizeEmail($inputEmail);
 
         $registered = User::byEmail($email)->exists();
-        $purpose = $request->input('purpose');
+        $purpose = $request->input('purpose') ?? ($registered ? 'reset' : 'register');
+
+        $captchaScope = $purpose === 'reset' ? 'password_recovery_email' : 'user_register';
+        [$captchaValid, $captchaError] = app(CaptchaService::class)->verifyForScope($request, $captchaScope);
+        if (!$captchaValid) {
+            return $this->fail($captchaError);
+        }
 
         // Registration and password reset have opposite account existence requirements.
         if ($purpose === 'register' && $registered) {

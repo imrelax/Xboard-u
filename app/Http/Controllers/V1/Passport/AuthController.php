@@ -14,6 +14,7 @@ use App\Services\Auth\LoginTicket;
 use Illuminate\Support\Facades\DB;
 use App\Services\Auth\MailLinkService;
 use App\Services\Auth\RegisterService;
+use App\Services\CaptchaService;
 use App\Services\AuthService;
 use Illuminate\Http\Request;
 
@@ -38,6 +39,12 @@ class AuthController extends Controller
      */
     public function loginWithMailLink(Request $request)
     {
+        $scope = $request->is('api/v2/passport/auth/loginWithMailLink') ? 'admin_login' : 'user_login';
+        [$captchaValid, $captchaError] = app(CaptchaService::class)->verifyForScope($request, $scope);
+        if (!$captchaValid) {
+            return $this->fail($captchaError);
+        }
+
         if (is_string($email = $request->input('email'))) {
             $request->merge(['email' => User::normalizeEmail($email)]);
         }
@@ -81,6 +88,12 @@ class AuthController extends Controller
      */
     public function login(AuthLogin $request)
     {
+        $scope = $request->is('api/v2/passport/auth/login') ? 'admin_login' : 'user_login';
+        [$captchaValid, $captchaError] = app(CaptchaService::class)->verifyForScope($request, $scope);
+        if (!$captchaValid) {
+            return $this->fail($captchaError);
+        }
+
         $email = $request->input('email');
         $password = $request->input('password');
 
@@ -115,6 +128,12 @@ class AuthController extends Controller
 
         // 处理通过验证码登录
         if ($verify = $request->input('verify')) {
+            $scope = $request->is('api/v2/passport/auth/token2Login') ? 'admin_login' : 'user_login';
+            [$captchaValid, $captchaError] = app(CaptchaService::class)->verifyForScope($request, $scope);
+            if (!$captchaValid) {
+                return $this->fail($captchaError);
+            }
+
             $user = null;
             $loginMethod = 'email_link';
             $session = DB::transaction(function () use ($verify, &$user, &$loginMethod) {
@@ -170,6 +189,11 @@ class AuthController extends Controller
      */
     public function forget(AuthForget $request)
     {
+        [$captchaValid, $captchaError] = app(CaptchaService::class)->verifyForScope($request, 'password_recovery_reset');
+        if (!$captchaValid) {
+            return $this->fail($captchaError);
+        }
+
         [$success, $result] = $this->loginService->resetPassword(
             $request->input('email'),
             $request->input('email_code'),
