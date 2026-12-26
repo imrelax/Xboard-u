@@ -23,6 +23,7 @@ import {
 import {
   changePassword,
   fetchActiveSessions,
+  fetchLoginLogs,
   fetchTelegramBotInfo,
   fetchUserCommConfig,
   fetchUserInfo,
@@ -71,6 +72,11 @@ export default function ProfilePage() {
   const sessionsQuery = useQuery({
     queryKey: ['user-sessions'],
     queryFn: fetchActiveSessions,
+  });
+
+  const loginLogsQuery = useQuery({
+    queryKey: ['user-login-logs'],
+    queryFn: fetchLoginLogs,
   });
 
   const giftHistoryQuery = useQuery({
@@ -420,6 +426,43 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
       )}
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Shield className="h-4 w-4 text-muted-foreground" />
+            {t('profile.loginHistoryTitle')}
+          </CardTitle>
+          <CardDescription>{t('profile.loginHistoryDesc')}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loginLogsQuery.isLoading ? (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />{t('common.loading')}
+            </div>
+          ) : loginLogsQuery.isError ? (
+            <p className="text-xs text-muted-foreground">{t('http.requestFailed')}</p>
+          ) : (loginLogsQuery.data ?? []).length === 0 ? (
+            <p className="text-xs text-muted-foreground">{t('profile.loginHistoryEmpty')}</p>
+          ) : (
+            <div className="max-h-[min(20rem,50vh)] space-y-2 overflow-y-auto">
+              {loginLogsQuery.data!.map((item) => (
+                <div key={item.id} className="rounded-lg border bg-muted/20 px-3.5 py-2.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium">{t(`profile.loginClient.${item.client_type}`)}</span>
+                    <span className="text-muted-foreground">{formatTimestamp(item.login_at)}</span>
+                  </div>
+                  <div className="mt-1 text-muted-foreground">
+                    {t(`profile.loginMethod.${item.login_method}`)}
+                    {item.app_name ? ` · ${item.app_name}${item.app_version ? ` ${item.app_version}` : ''}` : ''}
+                    {item.ip ? ` · ${item.ip}` : ''}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Reset Subscription */}
       <Card>

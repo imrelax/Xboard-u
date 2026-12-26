@@ -44,6 +44,25 @@ export interface UserRecord {
   updated_at: number;
 }
 
+export interface UserLoginLogRecord {
+  id: number;
+  login_method: string;
+  client_type: 'web' | 'app';
+  app_name?: string | null;
+  app_version?: string | null;
+  ip?: string | null;
+  user_agent?: string | null;
+  login_at: number;
+}
+
+export async function fetchUserLoginLogs(user_id: number): Promise<UserLoginLogRecord[]> {
+  const res = await adminApiRequest<UserLoginLogRecord[]>('/user/login-log/fetch', {
+    method: 'POST',
+    body: { user_id, current: 1, page_size: 20 },
+  });
+  return res.data ?? [];
+}
+
 export async function fetchUsers(params: {
   current: number;
   pageSize: number;

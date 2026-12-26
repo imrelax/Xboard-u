@@ -1025,6 +1025,10 @@
     }
   },
   "userManage": {
+    "loginHistoryTitle": "最近登录记录",
+    "loginHistoryEmpty": "暂无登录记录",
+    "loginClient": { "web": "网页端", "app": "App" },
+    "loginMethod": { "password": "密码登录", "email_link": "邮箱链接登录", "quick_login": "快捷登录", "register": "注册并登录" },
     "pageSubtitle": "管理用户账号、订阅配额、余额、佣金及批量操作",
     "create": "新建用户",
     "createTitle": "新建 / 批量生成用户",

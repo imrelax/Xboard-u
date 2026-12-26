@@ -9,6 +9,7 @@ use App\Http\Requests\Passport\AuthForget;
 use App\Http\Requests\Passport\AuthLogin;
 use App\Http\Requests\Passport\AuthRegister;
 use App\Services\Auth\LoginService;
+use App\Services\Auth\LoginLogService;
 use App\Services\Auth\LoginTicket;
 use Illuminate\Support\Facades\DB;
 use App\Services\Auth\MailLinkService;
@@ -70,7 +71,9 @@ class AuthController extends Controller
         }
 
         $authService = new AuthService($result);
-        return $this->success($authService->generateAuthData());
+        $authData = $authService->generateAuthData();
+        app(LoginLogService::class)->record($result, $request, 'register');
+        return $this->success($authData);
     }
 
     /**
@@ -88,7 +91,9 @@ class AuthController extends Controller
         }
 
         $authService = new AuthService($result);
-        return $this->success($authService->generateAuthData());
+        $authData = $authService->generateAuthData();
+        app(LoginLogService::class)->record($result, $request, 'password');
+        return $this->success($authData);
     }
 
     /**
@@ -110,8 +115,12 @@ class AuthController extends Controller
 
         // 处理通过验证码登录
         if ($verify = $request->input('verify')) {
-            $session = DB::transaction(function () use ($verify) {
-                $user = LoginTicket::consume($verify);
+            $user = null;
+            $loginMethod = 'email_link';
+            $session = DB::transaction(function () use ($verify, &$user, &$loginMethod) {
+                $ticket = LoginTicket::consumeTicket($verify);
+                $user = $ticket['user'] ?? null;
+                $loginMethod = $ticket['method'] ?? 'email_link';
                 return $user ? (new AuthService($user))->generateAuthData() : null;
             });
             if (!$session) {
@@ -119,6 +128,8 @@ class AuthController extends Controller
                     'message' => __('Token error')
                 ], 400);
             }
+
+            app(LoginLogService::class)->record($user, $request, $loginMethod);
 
             return response()->json(['data' => $session]);
         }

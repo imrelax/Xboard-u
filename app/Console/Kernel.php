@@ -3,6 +3,7 @@
 namespace App\Console;
 
 use App\Services\Plugin\PluginManager;
+use App\Models\UserLoginLog;
 use App\Utils\CacheKey;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
@@ -46,6 +47,9 @@ class Kernel extends ConsoleKernel
         $schedule->command('horizon:snapshot')->everyFiveMinutes()->onOneServer();
         // cleanup stale online_count (GC for Redis TTL expiration)
         $schedule->command('cleanup:online-status')->everyFiveMinutes()->onOneServer();
+        $schedule->call(function () {
+            UserLoginLog::where('login_at', '<', time() - 180 * 86400)->delete();
+        })->name('cleanup-user-login-log')->dailyAt('03:20')->onOneServer();
         // backup Timing
         // if (env('ENABLE_AUTO_BACKUP_AND_UPDATE', false)) {
         //     $schedule->command('backup:database', ['true'])->daily()->onOneServer();

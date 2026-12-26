@@ -16,6 +16,7 @@ use App\Http\Controllers\V1\User\TicketController;
 use App\Http\Controllers\V1\User\UserController;
 use App\Http\Controllers\V1\User\WithdrawalController;
 use App\Http\Controllers\V1\User\CommissionBalanceLogController;
+use App\Http\Controllers\V1\User\LoginLogController;
 use Illuminate\Contracts\Routing\Registrar;
 
 class UserRoute
@@ -39,6 +40,7 @@ class UserRoute
             $router->post('/getQuickLoginUrl', [UserController::class, 'getQuickLoginUrl']);
             $router->get('/getActiveSession', [UserController::class, 'getActiveSession']);
             $router->post('/removeActiveSession', [UserController::class, 'removeActiveSession']);
+            $router->get('/login-log/fetch', [LoginLogController::class, 'fetch']);
             // Order
             $router->post('/order/save', [OrderController::class, 'save']);
             $router->post('/order/checkout', [OrderController::class, 'checkout']);

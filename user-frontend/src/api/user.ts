@@ -63,6 +63,16 @@ export interface ActiveSessionItem {
   expires_at?: string | null;
 }
 
+export interface LoginLogItem {
+  id: number;
+  login_method: string;
+  client_type: 'web' | 'app';
+  app_name?: string | null;
+  app_version?: string | null;
+  ip?: string | null;
+  login_at: number;
+}
+
 export interface TrafficLogItem {
   u: number;
   d: number;
@@ -144,6 +154,13 @@ export async function removeActiveSession(session_id: string | number): Promise<
     body: { session_id: String(session_id) },
   });
   return Boolean(res.data);
+}
+
+export async function fetchLoginLogs(): Promise<LoginLogItem[]> {
+  const res = await apiRequest<LoginLogItem[]>('/user/login-log/fetch', {
+    params: { current: 1, page_size: 20 },
+  });
+  return res.data ?? [];
 }
 
 export async function fetchTelegramBotInfo(): Promise<{ username: string }> {

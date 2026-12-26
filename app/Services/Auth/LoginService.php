@@ -144,7 +144,7 @@ class LoginService
             return null;
         }
 
-        $loginRedirect = LoginTicket::loginPath(LoginTicket::issue($user, 60), $redirect);
+        $loginRedirect = LoginTicket::loginPath(LoginTicket::issue($user, 60, 'quick_login'), $redirect);
 
         if (admin_setting('app_url')) {
             $url = admin_setting('app_url') . $loginRedirect;

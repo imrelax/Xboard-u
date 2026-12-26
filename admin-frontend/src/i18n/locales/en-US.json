@@ -1025,6 +1025,10 @@
     }
   },
   "userManage": {
+    "loginHistoryTitle": "Recent Login History",
+    "loginHistoryEmpty": "No login history",
+    "loginClient": { "web": "Web", "app": "App" },
+    "loginMethod": { "password": "Password", "email_link": "Email link", "quick_login": "Quick login", "register": "Registration" },
     "pageSubtitle": "Manage user accounts, subscriptions, balances, and batch operations",
     "create": "Create User",
     "createTitle": "Create / Generate Users",

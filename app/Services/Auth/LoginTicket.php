@@ -11,7 +11,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 final class LoginTicket
 {
-    public static function issue(User $user, int $lifetime): string
+    public static function issue(User $user, int $lifetime, string $method = 'email_link'): string
     {
         $code = Helper::guid();
         $token = $user->currentAccessToken();
@@ -19,12 +19,18 @@ final class LoginTicket
             'user' => $user->getKey(),
             'credential' => hash('sha256', (string) $user->getAuthPassword()),
             'token' => $token instanceof PersonalAccessToken ? $token->getKey() : null,
+            'method' => $method,
         ], $lifetime);
 
         return $code;
     }
 
     public static function consume(string $code): ?User
+    {
+        return self::consumeTicket($code)['user'] ?? null;
+    }
+
+    public static function consumeTicket(string $code): ?array
     {
         $key = CacheKey::get('TEMP_TOKEN', $code);
         $ticket = Cache::lock($key . ':consume', 10)->get(fn () => Cache::pull($key));
@@ -43,7 +49,7 @@ final class LoginTicket
             }
         }
 
-        return $user;
+        return ['user' => $user, 'method' => ($ticket['method'] ?? null) === 'quick_login' ? 'quick_login' : 'email_link'];
     }
 
     public static function redirectPath(?string $target): string

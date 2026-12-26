@@ -12,7 +12,7 @@ export async function login(payload: {
 }): Promise<AuthResponseData> {
   const res = await apiRequest<AuthResponseData>('/passport/auth/login', {
     method: 'POST',
-    body: payload,
+    body: { ...payload, client_type: 'web' },
   });
   return res.data;
 }
@@ -27,7 +27,7 @@ export async function register(
 ): Promise<AuthResponseData> {
   const res = await apiRequest<AuthResponseData>('/passport/auth/register', {
     method: 'POST',
-    body: payload,
+    body: { ...payload, client_type: 'web' },
   });
   return res.data;
 }
@@ -58,7 +58,7 @@ export async function sendEmailVerify(
 
 export async function token2Login(verify: string): Promise<AuthResponseData> {
   const res = await apiRequest<AuthResponseData>('/passport/auth/token2Login', {
-    params: { verify },
+    params: { verify, client_type: 'web' },
     silentError: true,
   });
   return res.data;

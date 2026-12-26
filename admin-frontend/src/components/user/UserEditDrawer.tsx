@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Shield } from 'lucide-react';
 import { toast } from 'sonner';
 import type { PlanRecord } from '@/api/plan';
-import { updateUser, type UserRecord } from '@/api/user';
+import { fetchUserLoginLogs, updateUser, type UserRecord } from '@/api/user';
 import { DateTimePicker, formatLocalDateTime, type DateTimePreset } from '@/components/shared/DateTimePicker';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { formatTimestamp } from '@/lib/format';
 
 interface UserEditDrawerProps {
   open: boolean;
@@ -51,6 +52,11 @@ export function UserEditDrawer({
 }: UserEditDrawerProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const loginLogsQuery = useQuery({
+    queryKey: ['admin-user-login-logs', user?.id],
+    queryFn: () => fetchUserLoginLogs(user!.id),
+    enabled: open && Boolean(user?.id),
+  });
 
   const [email, setEmail] = useState('');
   const [inviteUserEmail, setInviteUserEmail] = useState('');
@@ -466,6 +472,34 @@ export function UserEditDrawer({
                 onChange={(e) => setRemarks(e.target.value)}
               />
             </div>
+
+            <section className="space-y-2 rounded-lg border bg-[var(--xb-panel)] p-3">
+              <div className="flex items-center gap-2 text-sm font-medium">
+                <Shield className="h-4 w-4 text-muted-foreground" />
+                {t('userManage.loginHistoryTitle')}
+              </div>
+              {loginLogsQuery.isLoading ? (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" />{t('common.loading')}</div>
+              ) : loginLogsQuery.isError ? (
+                <p className="text-xs text-muted-foreground">{t('http.unknownError')}</p>
+              ) : (loginLogsQuery.data ?? []).length === 0 ? (
+                <p className="text-xs text-muted-foreground">{t('userManage.loginHistoryEmpty')}</p>
+              ) : (
+                <div className="max-h-52 space-y-2 overflow-y-auto">
+                  {loginLogsQuery.data!.map((item) => (
+                    <div key={item.id} className="rounded-md border bg-background/60 px-2.5 py-2 text-xs">
+                      <div className="flex justify-between gap-2">
+                        <span>{t(`userManage.loginClient.${item.client_type}`)} · {t(`userManage.loginMethod.${item.login_method}`)}</span>
+                        <span className="shrink-0 text-muted-foreground">{formatTimestamp(item.login_at)}</span>
+                      </div>
+                      <div className="mt-1 text-muted-foreground">
+                        {[item.app_name, item.app_version, item.ip].filter(Boolean).join(' · ') || '—'}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
           </div>
 
           <div className="flex shrink-0 justify-end gap-2 border-t bg-[var(--xb-heading)] px-6 py-3.5">
