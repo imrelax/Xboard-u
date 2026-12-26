@@ -35,8 +35,7 @@ class CaptchaService
         $setting = match ($scope) {
             'user_login' => 'captcha_scope_user_login',
             'user_register' => 'captcha_scope_user_register',
-            'password_recovery_email' => 'captcha_scope_password_recovery_email',
-            'password_recovery_reset' => 'captcha_scope_password_recovery_reset',
+            'password_recovery' => 'captcha_scope_password_recovery',
             'user_entry' => 'captcha_scope_user_entry',
             'admin_login' => 'captcha_scope_admin_login',
             default => throw new \InvalidArgumentException('Unknown captcha scope.'),
@@ -47,7 +46,7 @@ class CaptchaService
             return (bool) $value;
         }
 
-        return in_array($scope, ['user_register', 'password_recovery_email'], true);
+        return in_array($scope, ['user_register', 'password_recovery'], true);
     }
 
     public function entryPassTtl(): int
@@ -60,8 +59,7 @@ class CaptchaService
         return [
             'user_login' => $this->isScopeEnabled('user_login'),
             'user_register' => $this->isScopeEnabled('user_register'),
-            'password_recovery_email' => $this->isScopeEnabled('password_recovery_email'),
-            'password_recovery_reset' => $this->isScopeEnabled('password_recovery_reset'),
+            'password_recovery' => $this->isScopeEnabled('password_recovery'),
             'user_entry' => $this->isScopeEnabled('user_entry'),
         ];
     }

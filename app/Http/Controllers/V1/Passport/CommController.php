@@ -24,7 +24,7 @@ class CommController extends Controller
         $registered = User::byEmail($email)->exists();
         $purpose = $request->input('purpose') ?? ($registered ? 'reset' : 'register');
 
-        $captchaScope = $purpose === 'reset' ? 'password_recovery_email' : 'user_register';
+        $captchaScope = $purpose === 'reset' ? 'password_recovery' : 'user_register';
         [$captchaValid, $captchaError] = app(CaptchaService::class)->verifyForScope($request, $captchaScope);
         if (!$captchaValid) {
             return $this->fail($captchaError);

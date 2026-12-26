@@ -44,21 +44,20 @@ class CaptchaScopeTest extends TestCase
     public function test_legacy_defaults_preserve_existing_captcha_behaviour(): void
     {
         $service = app(CaptchaService::class);
-        foreach (['user_login', 'user_register', 'password_recovery_email', 'password_recovery_reset', 'user_entry', 'admin_login'] as $scope) {
+        foreach (['user_login', 'user_register', 'password_recovery', 'user_entry', 'admin_login'] as $scope) {
             $this->assertFalse($service->isScopeEnabled($scope));
         }
 
         admin_setting(['captcha_enable' => 1]);
         $this->assertTrue($service->isScopeEnabled('user_register'));
-        $this->assertTrue($service->isScopeEnabled('password_recovery_email'));
-        foreach (['user_login', 'password_recovery_reset', 'user_entry', 'admin_login'] as $scope) {
+        $this->assertTrue($service->isScopeEnabled('password_recovery'));
+        foreach (['user_login', 'user_entry', 'admin_login'] as $scope) {
             $this->assertFalse($service->isScopeEnabled($scope));
         }
         $this->assertSame([
             'user_login' => false,
             'user_register' => true,
-            'password_recovery_email' => true,
-            'password_recovery_reset' => false,
+            'password_recovery' => true,
             'user_entry' => false,
         ], $service->getPublicScopes());
 
@@ -107,7 +106,7 @@ class CaptchaScopeTest extends TestCase
             ->assertStatus(400)
             ->assertJsonPath('message', __('Invalid code is incorrect'));
 
-        admin_setting(['captcha_scope_password_recovery_reset' => 1]);
+        admin_setting(['captcha_scope_password_recovery' => 1]);
         $this->postJson('/api/v1/passport/auth/forget', [
             'email' => $user->email, 'email_code' => '123456', 'password' => 'new-password',
         ])->assertStatus(400)
@@ -124,7 +123,7 @@ class CaptchaScopeTest extends TestCase
         admin_setting([
             'captcha_enable' => 1,
             'captcha_scope_user_register' => 1,
-            'captcha_scope_password_recovery_email' => 0,
+            'captcha_scope_password_recovery' => 0,
         ]);
 
         $this->postJson('/api/v1/passport/comm/sendEmailVerify', [
@@ -134,7 +133,7 @@ class CaptchaScopeTest extends TestCase
             'email' => $user->email, 'purpose' => 'reset',
         ])->assertOk()->assertJsonPath('status', 'success');
 
-        admin_setting(['captcha_scope_user_register' => 0, 'captcha_scope_password_recovery_email' => 1]);
+        admin_setting(['captcha_scope_user_register' => 0, 'captcha_scope_password_recovery' => 1]);
         Cache::flush();
         $this->postJson('/api/v1/passport/comm/sendEmailVerify', [
             'email' => 'fresh@example.org', 'purpose' => 'register',
@@ -207,14 +206,20 @@ class CaptchaScopeTest extends TestCase
         $this->getJson($base . '/fetch')->assertOk()
             ->assertJsonPath('data.safe.captcha_scope_admin_login', false)
             ->assertJsonPath('data.safe.captcha_scope_user_register', true)
+            ->assertJsonPath('data.safe.captcha_scope_password_recovery', true)
             ->assertJsonPath('data.safe.captcha_entry_pass_ttl', 60);
+
+        $this->assertArrayNotHasKey('captcha_scope_password_recovery_email', $this->getJson($base . '/fetch')->json('data.safe'));
+        $this->assertArrayNotHasKey('captcha_scope_password_recovery_reset', $this->getJson($base . '/fetch')->json('data.safe'));
 
         $this->postJson($base . '/save', [
             'captcha_scope_user_login' => true,
+            'captcha_scope_password_recovery' => false,
             'captcha_scope_admin_login' => true,
             'captcha_entry_pass_ttl' => 30,
         ])->assertOk();
         $this->assertTrue((bool) admin_setting('captcha_scope_user_login'));
+        $this->assertFalse((bool) admin_setting('captcha_scope_password_recovery'));
         $this->assertTrue((bool) admin_setting('captcha_scope_admin_login'));
         $this->assertSame(30, (int) admin_setting('captcha_entry_pass_ttl'));
 
