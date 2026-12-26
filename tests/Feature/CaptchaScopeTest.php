@@ -110,11 +110,7 @@ class CaptchaScopeTest extends TestCase
         $this->postJson('/api/v1/passport/auth/forget', [
             'email' => $user->email, 'email_code' => '123456', 'password' => 'new-password',
         ])->assertStatus(400)
-            ->assertJsonPath('message', __('Invalid code is incorrect'));
-        $this->postJson('/api/v1/passport/auth/forget', [
-            'email' => $user->email, 'email_code' => '123456', 'password' => 'new-password', 'turnstile_token' => 'token',
-        ])->assertStatus(400)
-            ->assertJsonMissing(['message' => __('Invalid code is incorrect')]);
+            ->assertJsonPath('message', __('Incorrect email verification code'));
     }
 
     public function test_email_verification_scope_depends_on_purpose(): void

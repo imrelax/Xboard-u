@@ -189,11 +189,6 @@ class AuthController extends Controller
      */
     public function forget(AuthForget $request)
     {
-        [$captchaValid, $captchaError] = app(CaptchaService::class)->verifyForScope($request, 'password_recovery');
-        if (!$captchaValid) {
-            return $this->fail($captchaError);
-        }
-
         [$success, $result] = $this->loginService->resetPassword(
             $request->input('email'),
             $request->input('email_code'),
