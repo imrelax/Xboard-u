@@ -366,8 +366,17 @@ class ServerService
             'ws' => $metrics['ws'] ?? [],
             'limits' => $metrics['limits'] ?? [],
             'updated_at' => now()->timestamp,
-            'kernel_status' => (bool) ($metrics['kernel_status'] ?? false),
+            'kernel_status' => is_bool($metrics['kernel_status'] ?? null) ? $metrics['kernel_status'] : null,
         ];
+
+        $batches = $metrics['traffic_batches'] ?? null;
+        if (is_array($batches) && is_int($batches['pending'] ?? null)
+            && is_int($batches['oldest_age_seconds'] ?? null)) {
+            $metricsData['traffic_batches'] = [
+                'pending' => max(0, $batches['pending']),
+                'oldest_age_seconds' => max(0, $batches['oldest_age_seconds']),
+            ];
+        }
 
         Cache::put(
             CacheKey::get('SERVER_' . $nodeType . '_METRICS', $nodeId),

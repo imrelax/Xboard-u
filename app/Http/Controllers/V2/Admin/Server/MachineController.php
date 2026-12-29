@@ -11,7 +11,10 @@ use App\Services\MachineInstallCommand;
 use App\Services\NodeSyncService;
 use App\Services\NodeVersionService;
 use App\Services\ServerService;
+use App\Services\TrafficBatchCapability;
+use App\Utils\CacheKey;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class MachineController extends Controller
@@ -172,11 +175,47 @@ class MachineController extends Controller
     {
         $params = $request->validate([
             'machine_id' => 'required|integer|exists:v2_server_machine,id',
+            'diagnostics' => 'sometimes|boolean',
         ]);
 
         $nodes = Server::where('machine_id', $params['machine_id'])
             ->orderBy('sort')
             ->get(['id', 'name', 'type', 'host', 'port', 'show', 'enabled', 'sort']);
+
+        if (!$request->boolean('diagnostics') || $nodes->isEmpty()) {
+            return $this->success($nodes);
+        }
+
+        // A child may inherit its parent's public status, but these diagnostics belong to the reporting node.
+        $keys = $nodes->mapWithKeys(fn (Server $node) => [
+            $node->id => CacheKey::get('SERVER_' . strtoupper($node->type) . '_METRICS', $node->id),
+        ]);
+        $metricsByKey = Cache::many($keys->values()->all());
+
+        $pendingUsage = TrafficBatchCapability::available()
+            ? DB::table('v2_traffic_batches as batches')->useWritePdo()
+                ->join('v2_traffic_batch_tasks as tasks', 'tasks.receipt_id', '=', 'batches.id')
+                ->whereIn('batches.server_id', $nodes->modelKeys())
+                ->where('tasks.kind', 'usage')
+                ->groupBy('batches.server_id')
+                ->selectRaw('batches.server_id, COUNT(*) AS pending, MIN(batches.received_at) AS oldest_received_at')
+                ->get()->keyBy('server_id')
+            : null;
+
+        foreach ($nodes as $node) {
+            $metrics = $metricsByKey[$keys[$node->id]] ?? [];
+            $usage = $pendingUsage?->get($node->id);
+            $node->setAttribute('diagnostics', [
+                'kernel_running' => $metrics['kernel_status'] ?? null,
+                'reported_at' => $metrics['updated_at'] ?? null,
+                'active_connections' => $metrics['active_connections'] ?? null,
+                'node_batches' => $metrics['traffic_batches'] ?? null,
+                'panel_usage' => $pendingUsage === null ? null : [
+                    'pending' => (int) ($usage->pending ?? 0),
+                    'oldest_received_at' => $usage ? (int) $usage->oldest_received_at : null,
+                ],
+            ]);
+        }
 
         return $this->success($nodes);
     }

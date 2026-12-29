@@ -46,6 +46,38 @@ class NodeVersionTest extends TestCase
             'port' => 443, 'server_port' => 443, 'rate' => 1, 'machine_id' => $machineId, 'enabled' => true]);
     }
 
+    public function test_machine_diagnostics_distinguish_node_backlog_from_panel_usage(): void
+    {
+        $machine = ServerMachine::create(['name' => 'host', 'token' => 'machine-a', 'is_active' => true]);
+        $node = $this->node($machine->id);
+        $auth = ['machine_id' => $machine->id, 'token' => 'machine-a', 'node_id' => $node->id];
+        $this->postJson('/api/v2/server/report', $auth + ['metrics' => [
+            'kernel_status' => true,
+            'active_connections' => 7,
+            'traffic_batches' => ['pending' => 3, 'oldest_age_seconds' => 19],
+        ]])->assertOk();
+        $this->postJson('/api/v2/server/traffic-batch', $auth + [
+            'batch_id' => (string) Str::uuid(),
+            'traffic' => [[1, 65536, 1]],
+        ])->assertOk();
+
+        $this->login();
+        $url = $this->admin . '/machine/nodes?machine_id=' . $machine->id;
+        $this->getJson($url)->assertOk()->assertJsonMissingPath('data.0.diagnostics');
+        $this->getJson($url . '&diagnostics=1')->assertOk()
+            ->assertJsonPath('data.0.diagnostics.kernel_running', true)
+            ->assertJsonPath('data.0.diagnostics.active_connections', 7)
+            ->assertJsonPath('data.0.diagnostics.node_batches.pending', 3)
+            ->assertJsonPath('data.0.diagnostics.node_batches.oldest_age_seconds', 19)
+            ->assertJsonPath('data.0.diagnostics.panel_usage.pending', 1);
+
+        DB::table('v2_traffic_batch_tasks')->where('kind', 'usage')->delete();
+        $this->assertDatabaseHas('v2_traffic_batch_tasks', ['kind' => 'server_stat']);
+        $this->getJson($url . '&diagnostics=1')->assertOk()
+            ->assertJsonPath('data.0.diagnostics.panel_usage.pending', 0)
+            ->assertJsonPath('data.0.diagnostics.panel_usage.oldest_received_at', null);
+    }
+
     public function test_machine_is_the_only_version_source_for_its_nodes_and_history_stays_unchanged(): void
     {
         Http::fake();
