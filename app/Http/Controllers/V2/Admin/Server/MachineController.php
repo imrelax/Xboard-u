@@ -16,6 +16,7 @@ use App\Utils\CacheKey;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class MachineController extends Controller
 {
@@ -25,11 +26,13 @@ class MachineController extends Controller
     public function fetch(Request $request)
     {
         $machines = ServerMachine::withCount('servers')
+            ->orderBy('sort')
             ->orderBy('id')
             ->get()
             ->map(function (ServerMachine $machine) {
                 return [
                     'id' => $machine->id,
+                    'sort' => $machine->sort,
                     'name' => $machine->name,
                     'notes' => $machine->notes,
                     'is_active' => $machine->is_active,
@@ -85,6 +88,7 @@ class MachineController extends Controller
             'notes' => $params['notes'] ?? null,
             'is_active' => $params['is_active'] ?? true,
             'token' => ServerMachine::generateToken(),
+            'sort' => (int) (ServerMachine::min('sort') ?? 1) - 1,
         ]);
 
         return $this->success([
@@ -92,6 +96,32 @@ class MachineController extends Controller
             'token' => $machine->token,
             'install_command' => $this->buildInstallCommand($request, $machine),
         ]);
+    }
+
+    /**
+     * 保存机器排序
+     */
+    public function sort(Request $request)
+    {
+        $params = $request->validate([
+            '*.id' => 'numeric',
+            '*.order' => 'numeric'
+        ]);
+
+        try {
+            DB::beginTransaction();
+            collect($params)->each(function ($item) {
+                if (isset($item['id']) && isset($item['order'])) {
+                    ServerMachine::where('id', $item['id'])->update(['sort' => $item['order']]);
+                }
+            });
+            DB::commit();
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error($e);
+            return $this->fail([500, '保存失败']);
+        }
+        return $this->success(true);
     }
 
     /**

@@ -120,6 +120,7 @@ class AdminRoute
                 $router->get('/fetch', [MachineController::class, 'fetch']);
                 $router->get('/latestNodeVersion', [MachineController::class, 'latestNodeVersion']);
                 $router->post('/save', [MachineController::class, 'save']);
+                $router->post('/sort', [MachineController::class, 'sort']);
                 $router->post('/drop', [MachineController::class, 'drop']);
                 $router->post('/resetToken', [MachineController::class, 'resetToken']);
                 $router->get('/getToken', [MachineController::class, 'getToken']);

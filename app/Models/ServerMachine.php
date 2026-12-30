@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
  * App\Models\ServerMachine
  *
  * @property int $id
+ * @property int|null $sort 排序
  * @property string $name 机器名称
  * @property string $token 认证 Token
  * @property string|null $notes 备注
@@ -29,6 +30,7 @@ class ServerMachine extends Model
 
     protected $casts = [
         'is_active' => 'boolean',
+        'sort' => 'integer',
         'last_seen_at' => 'integer',
         'load_status' => 'array',
         'created_at' => 'timestamp',
