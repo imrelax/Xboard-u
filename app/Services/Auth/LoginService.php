@@ -34,7 +34,8 @@ class LoginService
                         __('There are too many password errors, please try again after :minute minutes.', [
                             'minute' => admin_setting('password_limit_expire', 60)
                         ])
-                    ]
+                    ],
+                    'rate_limited',
                 ];
             }
         }
@@ -42,7 +43,7 @@ class LoginService
         // 查找用户
         $user = User::byEmail($email)->first();
         if (!$user) {
-            return [false, [400, __('Incorrect email or password')]];
+            return [false, [400, __('Incorrect email or password')], 'invalid_credentials'];
         }
 
         // 验证密码
@@ -54,7 +55,7 @@ class LoginService
                 $user->password
             )
         ) {
-            return [false, [400, __('Incorrect email or password')]];
+            return [false, [400, __('Incorrect email or password')], 'invalid_credentials', $user];
         }
 
         if ($limited) {
@@ -63,7 +64,7 @@ class LoginService
 
         // 检查账户状态
         if ($user->banned) {
-            return [false, [400, __('Your account has been suspended')]];
+            return [false, [400, __('Your account has been suspended')], 'account_suspended', $user];
         }
 
         // 更新最后登录时间

@@ -97,15 +97,18 @@ class AuthController extends Controller
         $scope = $adminEntry && (!$account || $account->is_admin) ? 'admin_login' : 'user_login';
         [$captchaValid, $captchaError] = app(CaptchaService::class)->verifyForScope($request, $scope);
         if (!$captchaValid) {
+            app(LoginLogService::class)->recordFailure($request, 'password', 'captcha_failed', $account);
             return $this->fail($captchaError);
         }
 
         $email = $request->input('email');
         $password = $request->input('password');
 
-        [$success, $result] = $this->loginService->login($email, $password);
+        $attempt = $this->loginService->login($email, $password);
+        [$success, $result] = $attempt;
 
         if (!$success) {
+            app(LoginLogService::class)->recordFailure($request, 'password', $attempt[2] ?? 'invalid_credentials', $attempt[3] ?? $account);
             return $this->fail($result);
         }
 
@@ -126,6 +129,7 @@ class AuthController extends Controller
             return (new AuthService($fresh))->generateAuthData($scope === 'admin_login' && app(CaptchaService::class)->isScopeEnabled('admin_login'));
         });
         if (!$authData) {
+            app(LoginLogService::class)->recordFailure($request, 'password', 'account_changed', $result);
             return $this->fail([403, __('Forbidden')]);
         }
         app(LoginLogService::class)->record($result, $request, 'password');
@@ -156,6 +160,7 @@ class AuthController extends Controller
             $scope = $adminEntry && (!$account || $account->is_admin) ? 'admin_login' : 'user_login';
             [$captchaValid, $captchaError] = app(CaptchaService::class)->verifyForScope($request, $scope);
             if (!$captchaValid) {
+                if ($account) app(LoginLogService::class)->recordFailure($request, 'email_link', 'captcha_failed', $account);
                 return $this->fail($captchaError);
             }
 
@@ -171,6 +176,7 @@ class AuthController extends Controller
                 return (new AuthService($user))->generateAuthData($scope === 'admin_login' && app(CaptchaService::class)->isScopeEnabled('admin_login'));
             });
             if (!$session) {
+                if ($user || $account) app(LoginLogService::class)->recordFailure($request, $loginMethod, 'ticket_invalid', $user ?? $account);
                 return response()->json([
                     'message' => __('Token error')
                 ], 400);

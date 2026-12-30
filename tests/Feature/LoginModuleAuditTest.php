@@ -59,6 +59,31 @@ class LoginModuleAuditTest extends TestCase
         $this->getJson('/api/v1/user/login-log/fetch')->assertOk()->assertJsonPath('data.0.client_type', 'app')->assertJsonPath('data.0.detected_client_type', 'unknown');
     }
 
+    public function test_failed_login_history_is_rate_limited_and_admin_only(): void
+    {
+        $user = $this->user('failed-history@example.test');
+        $service = app(LoginLogService::class);
+        $request = Request::create('/', 'POST', ['email' => $user->email, 'password' => 'incorrect-password']);
+        $service->record($user, $request, 'password');
+        $lastLogin = $user->fresh()->last_login_at;
+        $service->recordFailure($request, 'password', 'invalid_credentials', $user);
+        $service->recordFailure($request, 'password', 'invalid_credentials', $user);
+        $this->assertSame($lastLogin, $user->fresh()->last_login_at);
+        $this->assertSame(1, UserLoginLog::where('user_id', $user->id)->where('result', 'failed')->count());
+
+        Sanctum::actingAs($user);
+        $this->getJson('/api/v1/user/login-log/fetch')->assertOk()->assertJsonPath('total', 1)
+            ->assertJsonMissingPath('data.0.failure_reason');
+
+        $path = $this->adminPath();
+        $this->postJson($path . '/user/login-log/fetch', ['user_id' => $user->id])
+            ->assertOk()->assertJsonPath('total', 1);
+        $this->postJson($path . '/user/login-log/fetch', ['user_id' => $user->id, 'result' => 'failed'])
+            ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.failure_reason', 'invalid_credentials');
+        $this->postJson($path . '/user/login-log/fetch', ['user_id' => $user->id, 'result' => 'all'])
+            ->assertOk()->assertJsonPath('total', 2);
+    }
+
     public function test_expired_sessions_are_hidden_and_role_changes_revoke_tokens(): void
     {
         $path = $this->adminPath();

@@ -17,6 +17,7 @@ class LoginLogController extends Controller
 
         $page = UserLoginLog::query()
             ->where('user_id', $request->user()->id)
+            ->where('result', 'success')
             ->orderByDesc('login_at')->orderByDesc('id')
             ->paginate(
                 (int) ($params['page_size'] ?? 20),

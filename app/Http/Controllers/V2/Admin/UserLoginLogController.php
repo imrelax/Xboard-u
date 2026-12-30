@@ -18,6 +18,7 @@ class UserLoginLogController extends Controller
             'user_email' => ['sometimes', 'nullable', 'string', 'max:254'],
             'client_type' => ['sometimes', 'nullable', 'in:web,app,unknown'],
             'login_method' => ['sometimes', 'nullable', 'in:password,email_link,quick_login,register,token,register_login'],
+            'result' => ['sometimes', 'nullable', 'in:all,success,failed'],
             'start_date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             'end_date' => array_merge(['sometimes', 'nullable', 'date_format:Y-m-d'], $request->filled('start_date') ? ['after_or_equal:start_date'] : []),
         ]);
@@ -30,6 +31,10 @@ class UserLoginLogController extends Controller
         }
 
         $query = UserLoginLog::query()->with('user:id,email');
+        // Existing admin consumers default to the historical successful-login view.
+        if (($params['result'] ?? 'success') !== 'all') {
+            $query->where('result', $params['result'] ?? 'success');
+        }
         if (!empty($params['user_email'])) {
             $query->whereHas('user', fn ($user) => $user->byEmail($params['user_email']));
         }
