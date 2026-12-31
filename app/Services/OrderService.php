@@ -215,6 +215,9 @@ class OrderService
                 $this->requireTrafficReset();
             }
 
+            // Record successful fulfillment in the same transaction as the entitlement
+            // and status changes, independently of payment and commission updates.
+            $order->completed_at = time();
             $order->status = Order::STATUS_COMPLETED;
             if (!$order->save()) {
                 throw new \RuntimeException('订单信息保存失败');

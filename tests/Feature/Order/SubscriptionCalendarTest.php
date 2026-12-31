@@ -45,6 +45,7 @@ class SubscriptionCalendarTest extends TestCase
         $order->update(['status' => Order::STATUS_PROCESSING]);
         (new OrderService($order))->open();
         $this->assertSame(Order::STATUS_COMPLETED, $order->fresh()->status);
+        $this->assertGreaterThan(0, $order->fresh()->completed_at);
         $expected = CarbonImmutable::parse($end, 'UTC')->timestamp;
         $this->assertSame($expected, $user->fresh()->expired_at);
         $this->assertSame($expected, (int) $order->fresh()->service_expires_at);

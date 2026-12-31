@@ -35,6 +35,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $commission_balance
  * @property int|null $discount_amount
  * @property int|null $paid_at
+ * @property int|null $completed_at
  * @property string|null $callback_no
  *
  * @property-read Plan $plan
@@ -47,10 +48,11 @@ class Order extends Model
     protected $table = 'v2_order';
     protected $dateFormat = 'U';
     protected $guarded = ['id'];
-    protected $hidden = ['coupon_quota_deducted', 'surplus_basis', 'service_opened_at', 'service_expires_at', 'reset_refund_reference', 'reset_refund_operator_id'];
+    protected $hidden = ['coupon_quota_deducted', 'surplus_basis', 'service_opened_at', 'service_expires_at', 'completed_at', 'reset_refund_reference', 'reset_refund_operator_id'];
     protected $casts = [
         'created_at' => 'timestamp',
         'updated_at' => 'timestamp',
+        'completed_at' => 'integer',
         'surplus_order_ids' => 'array',
         'surplus_basis' => 'array',
         'handling_amount' => 'integer',

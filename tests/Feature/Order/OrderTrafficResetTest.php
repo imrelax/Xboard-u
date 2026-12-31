@@ -54,6 +54,7 @@ class OrderTrafficResetTest extends TestCase
         (new OrderService($order))->open();
         $user->refresh();
         $this->assertSame(Order::STATUS_COMPLETED, $order->fresh()->status);
+        $this->assertGreaterThan(0, $order->fresh()->completed_at);
         $this->assertSame($target->id, $user->plan_id);
         $this->assertSame($target->group_id, $user->group_id);
         $this->assertSame($target->transfer_enable * 1073741824, $user->transfer_enable);

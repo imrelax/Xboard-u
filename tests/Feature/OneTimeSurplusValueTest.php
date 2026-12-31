@@ -47,6 +47,7 @@ class OneTimeSurplusValueTest extends TestCase
             $this->assertTrue((new OrderService($order))->paid('test-'.$order->trade_no));
         }
         $this->assertSame(Order::STATUS_COMPLETED, $order->fresh()->status);
+        $this->assertGreaterThan(0, $order->fresh()->completed_at);
     }
 
     public static function purchases(): array
@@ -119,6 +120,7 @@ class OneTimeSurplusValueTest extends TestCase
         Sanctum::actingAs($user);
         $first = $this->order($this->plan($firstPrice));
         $this->settle($first);
+        $firstCompletedAt = $first->fresh()->completed_at;
 
         $user->refresh()->update(['balance' => $wallet]);
         $second = $this->order($this->plan(100, $quota));
@@ -129,6 +131,7 @@ class OneTimeSurplusValueTest extends TestCase
         $this->assertSame($walletRefund, (int) $second->surplus_credit);
         $this->settle($second);
         $this->assertSame(Order::STATUS_DISCOUNTED, $first->fresh()->status);
+        $this->assertSame($firstCompletedAt, $first->fresh()->completed_at);
         $this->assertSame($walletRefund, $user->fresh()->balance);
 
         $user->refresh()->update(['u' => $upload, 'd' => $download]);

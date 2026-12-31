@@ -34,7 +34,7 @@ class OrderController extends Controller
             $order['surplus_orders'] = Order::whereIn('id', $order->surplus_order_ids)->get();
         }
         $order['period'] = PlanService::getLegacyPeriod((string) $order->period);
-        $order->makeVisible(['reset_refund_reference', 'reset_refund_operator_id']);
+        $order->makeVisible(['reset_refund_reference', 'reset_refund_operator_id', 'completed_at']);
         return $this->success($order);
     }
 
@@ -59,7 +59,7 @@ class OrderController extends Controller
                 page: $current
             );
         $paginatedResults->getCollection()->transform(function ($order) {
-            $orderArray = $order->toArray();
+            $orderArray = $order->makeVisible('completed_at')->toArray();
             $orderArray['period'] = PlanService::getLegacyPeriod((string) $order->period);
             return $orderArray;
         });

@@ -188,6 +188,7 @@ class OrderModuleAuditTest extends TestCase
         try {
             $this->assertTrue((new OrderService($paidOrder))->paid('gateway-failure'));
             $this->assertSame(Order::STATUS_PROCESSING, (int) $paidOrder->fresh()->status);
+            $this->assertNull($paidOrder->fresh()->completed_at);
             $this->assertSame('gateway-failure', $paidOrder->fresh()->callback_no);
             $this->assertNull($paidUser->fresh()->plan_id);
 
@@ -195,6 +196,7 @@ class OrderModuleAuditTest extends TestCase
             $this->postJson('/api/v1/user/order/checkout', ['trade_no' => $zeroOrder->trade_no])
                 ->assertOk()->assertJson(['type' => -1, 'data' => true]);
             $this->assertSame(Order::STATUS_PROCESSING, (int) $zeroOrder->fresh()->status);
+            $this->assertNull($zeroOrder->fresh()->completed_at);
             $this->assertNull($zeroUser->fresh()->plan_id);
         } finally {
             HookManager::remove('order.open.before');
@@ -202,7 +204,81 @@ class OrderModuleAuditTest extends TestCase
 
         (new OrderService($paidOrder->fresh()))->open();
         $this->assertSame(Order::STATUS_COMPLETED, (int) $paidOrder->fresh()->status);
+        $this->assertNotNull($paidOrder->fresh()->completed_at);
         $this->assertSame($plan->id, $paidUser->fresh()->plan_id);
+    }
+
+    public function test_completion_time_is_admin_only_and_survives_commission_updates_and_retries(): void
+    {
+        $root = $this->root();
+        $buyer = $this->user();
+        $order = $this->order($buyer, $this->plan(), [
+            'created_at' => time() - 300,
+            'paid_at' => time() - 200,
+            'status' => Order::STATUS_PROCESSING,
+        ]);
+
+        $this->postJson($root.'/detail', ['id' => $order->id])->assertOk()
+            ->assertJsonPath('data.completed_at', null);
+
+        $before = time();
+        (new OrderService($order))->open();
+        $completed = $order->fresh();
+        $this->assertSame(Order::STATUS_COMPLETED, $completed->status);
+        $this->assertGreaterThanOrEqual($before, $completed->completed_at);
+        $this->assertLessThanOrEqual(time(), $completed->completed_at);
+
+        // Use a past completion time to detect unintended rewrites even in the same second.
+        $completedAt = time() - 100;
+        $completed->update(['completed_at' => $completedAt]);
+        (new OrderService($completed->fresh()))->open();
+        $this->postJson($root.'/update', ['trade_no' => $order->trade_no, 'commission_status' => 1])
+            ->assertOk();
+        $this->assertSame($completedAt, $order->fresh()->completed_at);
+
+        $this->postJson($root.'/detail', ['id' => $order->id])->assertOk()
+            ->assertJsonPath('data.completed_at', $completedAt);
+        $this->postJson($root.'/fetch', ['filter' => [['id' => 'id', 'value' => [$order->id]]]])
+            ->assertOk()->assertJsonPath('data.0.completed_at', $completedAt);
+
+        Sanctum::actingAs($buyer);
+        $this->getJson('/api/v1/user/order/fetch')->assertOk()
+            ->assertJsonMissingPath('data.0.completed_at');
+        $this->getJson('/api/v1/user/order/detail?trade_no='.$order->trade_no)->assertOk()
+            ->assertJsonMissingPath('data.completed_at');
+    }
+
+    public function test_completion_time_migration_only_backfills_reliable_historical_service_dates(): void
+    {
+        $buyer = $this->user();
+        $plan = $this->plan();
+        $created = time() - 500;
+        $paid = $created + 10;
+        $opened = $paid + 10;
+        $updated = $opened + 100;
+        $fixture = [
+            'created_at' => $created, 'paid_at' => $paid, 'updated_at' => $updated,
+            'status' => Order::STATUS_COMPLETED, 'service_opened_at' => $opened,
+        ];
+        $valid = $this->order($buyer, $plan, $fixture);
+        $discounted = $this->order($buyer, $plan, ['status' => Order::STATUS_DISCOUNTED] + $fixture);
+        $missing = $this->order($buyer, $plan, ['service_opened_at' => null] + $fixture);
+        $invalid = $this->order($buyer, $plan, ['service_opened_at' => $paid - 1] + $fixture);
+        $future = $this->order($buyer, $plan, ['service_opened_at' => time() + 60] + $fixture);
+        $processing = $this->order($buyer, $plan, ['status' => Order::STATUS_PROCESSING] + $fixture);
+        $existing = $this->order($buyer, $plan, ['completed_at' => $opened + 1] + $fixture);
+
+        $migration = require database_path('migrations/2026_12_31_000001_add_order_completed_at.php');
+        $migration->up();
+        $migration->up();
+
+        $this->assertSame($opened, $valid->fresh()->completed_at);
+        $this->assertSame($opened, $discounted->fresh()->completed_at);
+        $this->assertSame($opened + 1, $existing->fresh()->completed_at);
+        $this->assertSame($updated, $valid->fresh()->updated_at);
+        foreach ([$missing, $invalid, $future, $processing] as $order) {
+            $this->assertNull($order->fresh()->completed_at);
+        }
     }
 
     public function test_check_order_cancels_expired_pending_orders_without_queue(): void

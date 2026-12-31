@@ -51,6 +51,7 @@ class ResetPackagePurchaseTest extends TestCase
         $order = Order::where('trade_no', $trade)->sole();
         $this->assertSame(Order::TYPE_RESET_TRAFFIC, $order->type);
         $this->assertSame(Order::STATUS_COMPLETED, $order->status);
+        $this->assertGreaterThan(0, $order->fresh()->completed_at);
         $this->assertSame(250, $order->balance_amount);
         $updated = $this->member->fresh();
         $this->assertSame(750, $updated->balance);
