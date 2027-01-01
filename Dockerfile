@@ -11,7 +11,7 @@ COPY --from=composer:2.10.3 /usr/bin/composer /usr/local/bin/composer
 RUN CFLAGS="-O0" install-php-extensions pcntl && \
     CFLAGS="-O0 -g0" install-php-extensions bcmath
 
-RUN IPE_PROCESSOR_COUNT=2 install-php-extensions zip
+RUN IPE_PROCESSOR_COUNT=2 install-php-extensions zip gd
 
 # Keep Redis independent of Alpine's package version to preserve RDB 14 compatibility.
 COPY --from=redis:8-alpine /usr/local/bin/redis-* /usr/local/bin/
@@ -55,6 +55,7 @@ COPY .docker/php/zz-xboard.ini /usr/local/etc/php/conf.d/zz-xboard.ini
 
 RUN mkdir -p bootstrap/cache storage/logs storage/framework/cache/data storage/framework/sessions storage/framework/views \
     && composer install --no-cache --no-dev --no-security-blocking \
+    && php scripts/check-appearance-runtime.php \
     && php artisan storage:link \
     && chown -R www:www /www \
     && chmod -R 775 /www \

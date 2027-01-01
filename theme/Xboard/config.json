@@ -1,6 +1,6 @@
 {
   "name": "Xboard",
-  "description": "Xboard 开源现代用户端（牛奶白 / 深海蓝）",
+  "description": "使用面板内置的配色、字体、圆角和阴影。",
   "version": "2.5.1",
   "images": "",
   "configs": [

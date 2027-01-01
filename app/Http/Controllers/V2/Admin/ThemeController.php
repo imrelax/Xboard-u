@@ -19,7 +19,7 @@ class ThemeController extends Controller
     }
 
     /**
-     * 上传新主题
+     * 上传主题或确认更新
      * 
      * @throws ApiException
      */
@@ -31,7 +31,8 @@ class ThemeController extends Controller
                 'file',
                 'mimes:zip',
                 'max:10240', // 最大10MB
-            ]
+            ],
+            'confirmation' => ['sometimes', 'required', 'string', 'size:64'],
         ], [
             'file.required' => '请选择主题包文件',
             'file.file' => '无效的文件类型',
@@ -51,8 +52,8 @@ class ThemeController extends Controller
             }
 
             // 检查主题目录权限
-            $themePath = base_path('theme');
-            if (!is_writable($themePath)) {
+            $themePath = storage_path('theme');
+            if (!is_writable(is_dir($themePath) ? $themePath : storage_path())) {
                 throw new ApiException('主题目录无写入权限');
             }
 
@@ -66,12 +67,11 @@ class ThemeController extends Controller
 
             // 检查文件名安全性
             $originalName = $file->getClientOriginalName();
-            if (!preg_match('/^[a-zA-Z0-9\-\_\.]+\.zip$/', $originalName)) {
-                throw new ApiException('主题包文件名只能包含字母、数字、下划线、中划线和点');
+            if (!preg_match('/\A[\pL\pN_. -]+\.zip\z/iu', $originalName)) {
+                throw new ApiException('请使用 ZIP 文件，文件名仅可包含文字、数字、空格、下划线、中划线和点');
             }
 
-            $this->themeService->upload($file);
-            return $this->success(true);
+            return $this->success($this->themeService->upload($file, $request->input('confirmation')));
 
         } catch (ApiException $e) {
             throw $e;

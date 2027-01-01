@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "fe34bcbfc36ee653e60f307ad036f428",
+    "content-hash": "2aea58383d89e5121ea61a32f93a8791",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -8582,6 +8582,164 @@
             },
             "time": "2026-12-09T11:00:09+00:00",
             "published-time": "2026-12-09T11:00:28+00:00"
+        },
+        {
+            "name": "wikimedia/css-sanitizer",
+            "version": "v6.2.3",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/wikimedia/css-sanitizer.git",
+                "reference": "229d5126df8894479f3d3369177389639edfc9e0"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/wikimedia/css-sanitizer/zipball/229d5126df8894479f3d3369177389639edfc9e0",
+                "reference": "229d5126df8894479f3d3369177389639edfc9e0",
+                "shasum": ""
+            },
+            "require": {
+                "ext-iconv": "*",
+                "ext-mbstring": "*",
+                "php": ">=8.1",
+                "wikimedia/scoped-callback": "^5.0.0 || ^6.0.0",
+                "wikimedia/utfnormal": "^3.0.1 || ^4.0.0 || ^5.0.0"
+            },
+            "require-dev": {
+                "mediawiki/mediawiki-codesniffer": "52.0.0",
+                "mediawiki/mediawiki-phan-config": "0.20.0",
+                "mediawiki/minus-x": "2.0.1",
+                "php-parallel-lint/php-console-highlighter": "1.0.0",
+                "php-parallel-lint/php-parallel-lint": "1.4.0",
+                "phpunit/phpunit": "10.5.63",
+                "wikimedia/testing-access-wrapper": "^4.0.0",
+                "wikimedia/update-history": "^1.0.3"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Wikimedia\\CSS\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "Apache-2.0"
+            ],
+            "authors": [
+                {
+                    "name": "Brad Jorsch",
+                    "email": "bjorsch@wikimedia.org"
+                }
+            ],
+            "description": "Classes to parse and sanitize CSS",
+            "homepage": "https://www.mediawiki.org/wiki/Css-sanitizer",
+            "support": {
+                "source": "https://github.com/wikimedia/css-sanitizer/tree/v6.2.3"
+            },
+            "time": "2026-12-02T00:07:07+00:00"
+        },
+        {
+            "name": "wikimedia/scoped-callback",
+            "version": "v6.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/wikimedia/mediawiki-libs-ScopedCallback.git",
+                "reference": "abc167ae30da1268bf52f62d878604a7af2fd9fc"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/wikimedia/mediawiki-libs-ScopedCallback/zipball/abc167ae30da1268bf52f62d878604a7af2fd9fc",
+                "reference": "abc167ae30da1268bf52f62d878604a7af2fd9fc",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.3",
+                "symfony/polyfill-php85": "^1.33.0"
+            },
+            "require-dev": {
+                "mediawiki/mediawiki-codesniffer": "52.0.0",
+                "mediawiki/mediawiki-phan-config": "0.20.0",
+                "mediawiki/minus-x": "2.0.1",
+                "ockcyp/covers-validator": "1.7.0",
+                "php-parallel-lint/php-console-highlighter": "1.0.0",
+                "php-parallel-lint/php-parallel-lint": "1.4.0",
+                "phpunit/phpunit": "10.5.63"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Wikimedia\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "GPL-2.0-or-later"
+            ],
+            "authors": [
+                {
+                    "name": "Aaron Schulz",
+                    "email": "aschulz@wikimedia.org"
+                }
+            ],
+            "description": "Make a callback run when a dummy object leaves the scope.",
+            "homepage": "https://www.mediawiki.org/wiki/ScopedCallback",
+            "support": {
+                "source": "https://github.com/wikimedia/mediawiki-libs-ScopedCallback/tree/v6.0.0"
+            },
+            "time": "2026-10-27T19:50:30+00:00"
+        },
+        {
+            "name": "wikimedia/utfnormal",
+            "version": "5.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/wikimedia/utfnormal.git",
+                "reference": "2da23a28548f035d2b57193c58ff3869ed3c90f6"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/wikimedia/utfnormal/zipball/2da23a28548f035d2b57193c58ff3869ed3c90f6",
+                "reference": "2da23a28548f035d2b57193c58ff3869ed3c90f6",
+                "shasum": ""
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "php": ">=8.3"
+            },
+            "require-dev": {
+                "ext-curl": "*",
+                "mediawiki/mediawiki-codesniffer": "52.0.2",
+                "mediawiki/mediawiki-phan-config": "0.20.0",
+                "mediawiki/minus-x": "2.0.1",
+                "ockcyp/covers-validator": "1.7.0",
+                "php-parallel-lint/php-console-highlighter": "1.0.0",
+                "php-parallel-lint/php-parallel-lint": "1.4.0",
+                "phpunit/phpunit": "10.5.67"
+            },
+            "suggest": {
+                "ext-intl": "Optional extension, for improved performance. PHP code fallback is used instead if ext-intl is not present."
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "UtfNormal\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "GPL-2.0-or-later"
+            ],
+            "authors": [
+                {
+                    "name": "Brooke Vibber",
+                    "email": "bvibber@pobox.com"
+                }
+            ],
+            "description": "Contains Unicode normalization routines, including both pure PHP implementations and automatic use of the 'intl' PHP extension when present",
+            "homepage": "https://www.mediawiki.org/wiki/utfnormal",
+            "support": {
+                "source": "https://github.com/wikimedia/utfnormal/tree/5.0.0"
+            },
+            "time": "2026-11-30T16:15:28+00:00"
         },
         {
             "name": "workerman/coroutine",

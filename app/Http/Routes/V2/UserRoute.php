@@ -14,7 +14,7 @@ class UserRoute
         ], function ($router) {
             // User
             $router->get('/resetSecurity', [UserController::class, 'resetSecurity']);
-            $router->get('/info', [UserController::class, 'info']);
+            $router->get('/info', [UserController::class, 'info'])->name('v2.user.info');
             $router->post('/logout', [UserController::class, 'logoutCurrentSession']);
         });
     }

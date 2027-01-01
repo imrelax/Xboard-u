@@ -133,6 +133,11 @@ class UserController extends Controller
             return $this->fail([400, __('The user does not exist')]);
         }
         $user['avatar_url'] = 'https://cdn.v2ex.com/gravatar/' . md5($user->email) . '?s=64&d=identicon';
+        $account = $request->user();
+        if ($request->routeIs('v2.user.info') && $account->is_admin && !$account->banned) {
+            $user['admin_preference_id'] = (string) $account->getKey();
+        }
+
         return $this->success($user);
     }
 

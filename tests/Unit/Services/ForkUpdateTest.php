@@ -30,8 +30,8 @@ class ForkUpdateTest extends TestCase
         Cache::forever(UpdateService::CACHE_VERSION, '2.3.0-xboard-u');
 
         $service = new UpdateService();
-        $this->assertSame('v2.5.3', $service->getCurrentVersion());
-        $this->assertSame('v2.5.3', $service->checkForUpdates()['current_version']);
+        $this->assertSame('v2.5.5', $service->getCurrentVersion());
+        $this->assertSame('v2.5.5', $service->checkForUpdates()['current_version']);
         Process::assertNothingRan();
     }
 }

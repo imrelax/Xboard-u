@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\ApiException;
 use App\Services\Plugin\PluginManager;
 use App\Services\ThemeService;
 use App\Support\PackageFiles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -53,13 +55,145 @@ class PackageManagementTest extends TestCase
             $this->assertSame('one', file_get_contents($installed . '/assets/main.css'));
             $members['config.json'] = json_encode(['name' => $name, 'version' => '1.0.1']);
             $members['assets/main.css'] = 'two';
-            $this->assertTrue($theme->upload($this->archive($members)));
+            $file = $this->archive($members);
+            $review = $theme->upload($file);
+            $this->assertTrue($review['requires_confirmation']);
+            $this->assertFalse($review['active']);
+            $this->assertSame('one', file_get_contents($installed . '/assets/main.css'));
+            $this->assertTrue($theme->upload($file, $review['confirmation']));
             $this->assertSame('two', file_get_contents($installed . '/assets/main.css'));
             $this->assertTrue($theme->delete($name));
             $this->assertDirectoryDoesNotExist($installed);
         } finally {
             File::deleteDirectory($public);
             File::deleteDirectory($installed);
+        }
+    }
+
+    public function test_active_user_theme_upgrade_keeps_custom_values_and_refreshes_static_files(): void
+    {
+        $name = 'Custom' . Str::random(10);
+        $theme = app(ThemeService::class);
+        $package = function (string $version) use ($name) {
+            $configs = [['field_name' => 'color', 'default_value' => 'black']];
+            if ($version !== '1.0.0') {
+                $configs[] = ['field_name' => 'accent', 'default_value' => 'blue'];
+            }
+            return $this->archive([
+                'config.json' => json_encode(compact('name', 'version', 'configs')),
+                'dashboard.blade.php' => 'Dashboard ' . $version,
+                'assets/main.css' => '/* ' . $version . ' */',
+            ]);
+        };
+        $asset = public_path("theme/$name/assets/main.css");
+        try {
+            $this->assertTrue($theme->upload($package('1.0.0')));
+            $theme->switch($name);
+            $theme->updateConfig($name, ['color' => 'pink']);
+            $this->get('/')->assertSee('Dashboard 1.0.0');
+            $next = $package('1.0.1');
+            $review = $theme->upload($next);
+            $this->assertSame([$name, '1.0.0', '1.0.1', true], [
+                $review['name'], $review['from'], $review['to'], $review['active'],
+            ]);
+            $this->assertSame('/* 1.0.0 */', file_get_contents($asset));
+            $this->assertTrue($theme->upload($next, $review['confirmation']));
+            $this->assertSame($name, ThemeService::activeTheme());
+            $this->assertSame(['color' => 'pink', 'accent' => 'blue'], $theme->getConfig($name));
+            $this->assertSame('/* 1.0.1 */', file_get_contents($asset));
+            $this->assertFileDoesNotExist(public_path("theme/$name/config.json"));
+            $this->get('/')->assertSee('Dashboard 1.0.1');
+
+            $later = $package('1.0.2');
+            $token = $theme->upload($later)['confirmation'];
+            $theme->switch('Xboard');
+            foreach ([[$next, null], [$package('1.0.0'), null], [$later, $token]] as [$file, $confirmation]) {
+                try {
+                    $theme->upload($file, $confirmation);
+                    $this->fail('Equal, lower, or stale upgrades must be refused.');
+                } catch (ApiException $error) {
+                    $this->assertSame(409, $error->getCode());
+                }
+            }
+            $theme->delete($name);
+            $this->expectException(ApiException::class);
+            $this->expectExceptionCode(409);
+            $theme->upload($later, $token);
+        } finally {
+            File::deleteDirectory(public_path("theme/$name"));
+            File::deleteDirectory(storage_path("theme/$name"));
+        }
+    }
+
+    public function test_user_theme_updates_require_the_original_case_and_the_reviewed_file(): void
+    {
+        $name = 'Example' . Str::random(10);
+        $theme = app(ThemeService::class);
+        $make = fn ($name, $version, $view = 'theme') => $this->archive([
+            'config.json' => json_encode(['name' => $name, 'version' => $version, 'configs' => [
+                ['field_name' => 'color', 'default_value' => 'blue'],
+            ]]),
+            'dashboard.blade.php' => $view,
+        ]);
+        try {
+            $theme->upload($make($name, '1.0.0'));
+            $theme->updateConfig($name, ['color' => 'red']);
+            $next = $make($name, '1.1.0');
+            $review = $theme->upload($next);
+            foreach ([[$make(strtolower($name), '1.1.0'), null],
+                [$make($name, '1.1.0', 'different'), $review['confirmation']]] as [$file, $token]) {
+                try {
+                    $theme->upload($file, $token);
+                    $this->fail('Unreviewed update should not modify the existing theme');
+                } catch (ApiException $error) {
+                    $this->assertSame(409, $error->getCode());
+                }
+            }
+            $this->assertSame('red', $theme->getConfig($name)['color']);
+            $this->assertSame('1.0.0', $theme->getList()[$name]['version']);
+            $this->assertTrue($theme->upload($next, $review['confirmation']));
+            $this->assertSame('red', $theme->getConfig($name)['color']);
+        } finally {
+            File::deleteDirectory(storage_path("theme/$name"));
+            File::deleteDirectory(storage_path('theme/' . strtolower($name)));
+        }
+    }
+
+    public function test_setting_write_failure_keeps_the_active_user_package_and_public_assets(): void
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('SQLite local rollback fixture');
+        }
+        $name = 'Rollback' . Str::random(10);
+        $theme = app(ThemeService::class);
+        $make = fn ($version) => $this->archive([
+            'config.json' => json_encode(['name' => $name, 'version' => $version,
+                'configs' => [['field_name' => $version === '1.0.0' ? 'first' : 'extra', 'default_value' => $version]]]),
+            'dashboard.blade.php' => $version,
+            'asset.css' => $version,
+        ]);
+        try {
+            $theme->upload($make('1.0.0'));
+            $theme->switch($name);
+            $candidate = $make('1.0.1');
+            $review = $theme->upload($candidate);
+            DB::statement("CREATE TRIGGER fail_theme_setting BEFORE UPDATE OF value ON v2_settings
+                WHEN OLD.name = 'theme_" . strtolower($name) . "' BEGIN SELECT RAISE(ABORT, 'test rollback'); END");
+            try {
+                $theme->upload($candidate, $review['confirmation']);
+                $this->fail('Expected a settings error');
+            } catch (\Illuminate\Database\QueryException $error) {
+                $this->assertStringContainsString('test rollback', $error->getMessage());
+            } finally {
+                DB::statement('DROP TRIGGER fail_theme_setting');
+            }
+            $this->assertSame('1.0.0', file_get_contents(storage_path("theme/$name/dashboard.blade.php")));
+            $this->assertSame('1.0.0', file_get_contents(public_path("theme/$name/asset.css")));
+            $this->assertSame(['first' => '1.0.0'], $theme->getConfig($name));
+            $this->assertSame($name, ThemeService::activeTheme());
+        } finally {
+            File::deleteDirectory(public_path("theme/$name"));
+            File::deleteDirectory(storage_path("theme/$name"));
         }
     }
 

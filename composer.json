@@ -33,6 +33,7 @@
         "symfony/mailgun-mailer": "^7.0",
         "symfony/yaml": "*",
         "webmozart/assert": "*",
+        "wikimedia/css-sanitizer": "^6.2.3",
         "workerman/redis": "^2.0",
         "workerman/workerman": "^5.1",
         "zoujingli/ip2region": "^2.0"

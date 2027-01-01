@@ -1,0 +1,108 @@
+{
+  "version": "1.2.0",
+  "configs": [
+    {
+      "field_name": "theme_color"
+    },
+    {
+      "field_name": "background_url"
+    },
+    {
+      "field_name": "glass_alpha",
+      "field_type": "select",
+      "label": "背景不透明度",
+      "bind": "glass.opacity",
+      "select_options": {
+        "0.10": "10%",
+        "0.25": "25%",
+        "0.50": "50%",
+        "0.60": "60%",
+        "0.70": "70%",
+        "0.80": "80%",
+        "0.88": "88%",
+        "1.00": "不透明（100%）"
+      },
+      "default_value": "0.88"
+    },
+    {
+      "field_name": "glass_blur",
+      "field_type": "select",
+      "label": "背景磨砂",
+      "bind": "glass.blur",
+      "select_options": {
+        "none": "关闭",
+        "6px": "轻度（6px）",
+        "10px": "中等（10px）",
+        "16px": "明显（16px）"
+      },
+      "default_value": "10px"
+    },
+    {
+      "field_name": "side_width",
+      "field_type": "select",
+      "label": "侧栏宽度",
+      "bind": "sidebar.width",
+      "select_options": {
+        "inherit": "跟随主题",
+        "220px": "紧凑",
+        "248px": "标准",
+        "280px": "宽松"
+      },
+      "default_value": "inherit"
+    },
+    {
+      "field_name": "side_gap",
+      "field_type": "select",
+      "label": "侧栏外边距",
+      "bind": "sidebar.margin",
+      "select_options": {
+        "inherit": "跟随主题",
+        "0px": "贴边",
+        "8px": "窄边距",
+        "12px": "标准",
+        "16px": "宽边距"
+      },
+      "default_value": "inherit"
+    },
+    {
+      "field_name": "menu_shape",
+      "field_type": "select",
+      "label": "菜单形状",
+      "bind": "menu.radius",
+      "select_options": {
+        "inherit": "跟随主题",
+        "0px": "直角",
+        "12px": "圆角",
+        "999px": "胶囊"
+      },
+      "default_value": "inherit"
+    },
+    {
+      "field_name": "menu_spacing",
+      "field_type": "select",
+      "label": "菜单间距",
+      "bind": "menu.padding",
+      "select_options": {
+        "inherit": "跟随主题",
+        "6px": "紧凑",
+        "8px": "标准",
+        "12px": "宽松"
+      },
+      "default_value": "inherit"
+    },
+    {
+      "field_name": "card_roundness",
+      "field_type": "select",
+      "label": "卡片圆角",
+      "bind": "card.radius",
+      "select_options": {
+        "inherit": "跟随主题",
+        "0px": "直角",
+        "8px": "小圆角",
+        "16px": "标准",
+        "20px": "大圆角"
+      },
+      "default_value": "inherit"
+    }
+  ]
+}

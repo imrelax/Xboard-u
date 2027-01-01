@@ -1,0 +1,118 @@
+/* A light mountain lake and a darker night sky share the same layout. */
+[data-xb="shell"] {
+  background-color: var(--background);
+  background-image: linear-gradient(145deg, rgba(245,250,255,0.69), rgba(231,245,255,0.44)), url("assets/day.webp");
+  background-size: cover;
+  background-position: center;
+}
+:root.dark [data-xb="shell"] {
+  background-image: linear-gradient(145deg, rgba(5,17,36,0.42), rgba(6,18,39,0.58)), url("assets/night.webp");
+}
+[data-xb="content"] {
+  background-color: rgba(235,245,255,0.12);
+}
+:root.dark [data-xb="content"] {
+  background-color: rgba(6,18,36,0.16);
+}
+[data-xb="login"] {
+  background-color: var(--background);
+  background-image: linear-gradient(160deg, rgba(240,244,255,0.67), rgba(251,239,255,0.42)), url("assets/login.jpg");
+  background-size: cover;
+  background-position: center;
+}
+:root.dark [data-xb="login"] {
+  background-image: linear-gradient(160deg, rgba(14,21,49,0.35), rgba(14,16,42,0.20)), url("assets/login.jpg");
+}
+[data-xb="login-card"] {
+  background-color: var(--card);
+  border-radius: 20px;
+  box-shadow: 0 12px 32px rgba(7,29,55,0.19);
+}
+[data-xb="error"] {
+  background-image: linear-gradient(135deg, var(--background), var(--accent));
+}
+
+/* The panel limits width and margins to the expanded desktop sidebar. */
+[data-xb="sidebar"] {
+  width: 248px;
+  margin: 12px;
+  border-radius: 18px;
+  border-width: 1px;
+  border-color: rgba(255,255,255,0.67);
+  background-color: rgba(246,251,255,0.85);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 6px 22px rgba(6,37,77,0.12);
+}
+:root.dark [data-xb="sidebar"] {
+  background-color: rgba(12,30,52,0.88);
+  border-color: rgba(174,229,255,0.18);
+}
+[data-xb="header"] {
+  background-color: rgba(247,252,255,0.88);
+  backdrop-filter: blur(12px);
+  border-color: var(--border);
+}
+:root.dark [data-xb="header"] {
+  background-color: rgba(11,29,52,0.85);
+}
+[data-xb="menu-group"] {
+  color: var(--muted-foreground);
+  border-radius: 12px;
+  padding-block: 9px;
+  font-weight: 600;
+}
+[data-xb="menu-group"][data-active="true"] {
+  color: var(--primary);
+}
+[data-xb="menu-item"] {
+  padding-block: 8px;
+  border-radius: 999px;
+  transition: background-color 150ms ease;
+}
+[data-xb="menu-item"]:hover {
+  background-color: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+}
+[data-xb="menu-item"][aria-current="page"] {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+
+[data-xb="card"] {
+  background-color: rgba(250,253,255,0.88);
+  backdrop-filter: blur(10px);
+  border-radius: 16px;
+  border-color: rgba(255,255,255,0.72);
+  box-shadow: 0 6px 20px rgba(5,39,72,0.08);
+}
+:root.dark [data-xb="card"] {
+  background-color: rgba(15,34,58,0.88);
+  border-color: rgba(153,208,249,0.20);
+}
+[data-xb="table"] > thead {
+  background-color: var(--muted);
+  color: var(--muted-foreground);
+}
+[data-xb="table"] > tbody > tr:hover {
+  background-color: var(--accent);
+}
+[data-xb="button"][data-variant="default"] {
+  border-radius: 999px;
+  transition: background-color 150ms ease;
+}
+[data-xb="button"][data-variant="outline"] {
+  border-radius: 12px;
+}
+[data-xb="input"] { border-radius: 10px; }
+[data-xb="textarea"] { border-radius: 10px; }
+[data-xb="select"] { border-radius: 10px; }
+[data-xb="dialog"] {
+  background-color: var(--card);
+  border-radius: 18px;
+  box-shadow: 0 10px 32px rgba(6,21,42,0.22);
+}
+[data-xb="popover"] { border-radius: 14px; }
+[data-xb="dropdown"] { border-radius: 12px; }
+[data-xb="select-panel"] { border-radius: 12px; }
+[data-xb="tooltip"] { border-radius: 10px; }

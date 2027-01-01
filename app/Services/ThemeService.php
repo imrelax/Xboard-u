@@ -2,12 +2,20 @@
 
 namespace App\Services;
 
+use App\Exceptions\ApiException;
+use App\Models\Setting as SettingModel;
 use App\Support\PackageFiles;
+use App\Support\Setting;
+use App\Support\ThemeUpdate;
+use Exception;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
-use Illuminate\Http\UploadedFile;
-use Exception;
+use Illuminate\Support\Str;
+use Throwable;
 use ZipArchive;
 
 class ThemeService
@@ -97,19 +105,18 @@ class ThemeService
                     return [];
                 }
 
+                unset($config['images']);
                 $config['can_delete'] = $canDelete && $name !== self::activeTheme();
                 $config['is_system'] = !$canDelete;
                 return [$name => $config];
             })->toArray();
     }
 
-    /**
-     * Upload new theme
-     */
-    public function upload(UploadedFile $file): bool
+    /** First upload installs a new theme or returns the details for a confirmed upgrade. */
+    public function upload(UploadedFile $file, ?string $confirmation = null): bool|array
     {
         $zip = new ZipArchive;
-        $tmpPath = storage_path('tmp/' . uniqid());
+        $tmpPath = storage_path('tmp/' . Str::uuid());
 
         try {
             if ($zip->open($file->path()) !== true) {
@@ -138,56 +145,131 @@ class ThemeService
                 throw new Exception('Theme name not configured');
             }
 
-            if (in_array(strtolower($config['name']), array_map('strtolower', self::SYSTEM_THEMES), true)) {
-                throw new Exception('Cannot upload theme with same name as system theme');
-            }
-
-            if (!File::exists($sourcePath . '/dashboard.blade.php')) {
+            if (!File::isFile($sourcePath . '/dashboard.blade.php')) {
                 throw new Exception('Missing required theme file: dashboard.blade.php');
             }
 
-            $userThemePath = base_path(self::USER_THEME_DIR);
-            if (!File::exists($userThemePath)) {
-                File::makeDirectory($userThemePath, 0755, true);
+            $name = $config['name'];
+            $root = base_path(self::USER_THEME_DIR);
+            $target = PackageFiles::directory($root, $name);
+            if (in_array(strtolower($name), array_map('strtolower', self::SYSTEM_THEMES), true)
+                || File::exists(PackageFiles::directory(base_path(self::SYSTEM_THEME_DIR), $name))) {
+                throw new ApiException(__('appearance.builtin'), 400);
             }
+            $version = $this->version($config);
+            $defaults = $this->defaults($config);
 
-            $targetPath = PackageFiles::directory($userThemePath, $config['name']);
-            if (File::exists($targetPath)) {
-                $oldConfigFile = $targetPath . '/config.json';
-                if (!File::exists($oldConfigFile)) {
-                    throw new Exception('Existing theme missing config file');
-                }
-                $oldConfig = json_decode(File::get($oldConfigFile), true);
-                $oldVersion = $oldConfig['version'] ?? '0.0.0';
-                $newVersion = $config['version'] ?? '0.0.0';
-                if (version_compare($newVersion, $oldVersion, '>')) {
-                    PackageFiles::replace($sourcePath, $targetPath);
-                    // 更新主题时保留用户配置
-                    $this->initConfig($config['name'], true);
-                    if (self::activeTheme() === $config['name']) {
-                        $this->publish($config['name']);
-                        cache()->forget("theme_{$config['name']}_assets");
-                    } else {
-                        $this->cleanupThemeFiles($config['name']);
+            return $this->locked(function () use ($file, $sourcePath, $root, $target, $name, $version, $defaults, $confirmation) {
+                // User settings are keyed by lowercase names, even on a case-sensitive filesystem.
+                foreach (is_dir($root) ? File::directories($root) : [] as $directory) {
+                    $found = basename($directory);
+                    if ($found !== $name && strcasecmp($found, $name) === 0) {
+                        throw new ApiException(__('appearance.name_case', ['name' => $found]), 409);
                     }
-                    return true;
-                } else {
-                    throw new Exception('Theme exists and not a newer version');
                 }
-            }
 
-            PackageFiles::replace($sourcePath, $targetPath);
-            $this->initConfig($config['name']);
+                $active = $this->currentName() === $name;
+                $installed = File::exists($target);
+                if ($installed) {
+                    $raw = File::get($target . '/' . self::CONFIG_FILE);
+                    $old = json_decode($raw, true);
+                    if (($old['name'] ?? null) !== $name) {
+                        throw new ApiException(__('appearance.conflict'), 409);
+                    }
+                    $review = ThemeUpdate::review(
+                        $file->path(), $confirmation, $name, $name, $this->version($old), $version,
+                        $active, hash('sha256', $raw),
+                    );
+                    if ($review !== null) {
+                        return $review;
+                    }
+                } elseif ($confirmation !== null || $active) {
+                    throw new ApiException(__('appearance.conflict'), 409);
+                }
 
-            return true;
-
-        } catch (Exception $e) {
-            throw $e;
+                $values = $installed ? array_merge($defaults, $this->savedConfig($name) ?? []) : $defaults;
+                $this->install($sourcePath, $target, $name, $active, $values);
+                return true;
+            });
         } finally {
             if (File::exists($tmpPath)) {
                 File::deleteDirectory($tmpPath);
             }
         }
+    }
+
+    private function version(array $config): string
+    {
+        $version = $config['version'] ?? '0.0.0';
+        if (!is_scalar($version) || is_bool($version) || trim((string) $version) === '') {
+            throw new ApiException(__('appearance.version'), 422);
+        }
+        return trim((string) $version);
+    }
+
+    private function locked(callable $operation): mixed
+    {
+        try {
+            return Cache::store('redis')->lock('user_theme:write', 90)->block(5, function () use ($operation) {
+                clearstatcache();
+                return $operation();
+            });
+        } catch (LockTimeoutException) {
+            throw new ApiException(__('appearance.busy'), 423);
+        }
+    }
+
+    // A waiting request may have cached its settings before another administrator finished writing.
+    private function currentName(): string
+    {
+        $settings = SettingModel::query()->useWritePdo()->whereIn('name', ['frontend_theme', 'current_theme'])
+            ->pluck('value', 'name');
+        return ($settings['frontend_theme'] ?? null) ?: (($settings['current_theme'] ?? null) ?: 'Xboard');
+    }
+
+    private function savedConfig(string $name): ?array
+    {
+        return SettingModel::query()->useWritePdo()->where('name', strtolower(self::SETTING_PREFIX . $name))->first()?->value;
+    }
+
+    /** Keep the installed files and the active public assets until both swaps and the settings write succeed. */
+    private function install(string $source, string $target, string $name, bool $active, array $values): void
+    {
+        $targets = [$target => false];
+        if ($active) {
+            $targets[PackageFiles::directory(public_path('theme'), $name)] = true;
+        }
+        $backups = [];
+        try {
+            foreach ($targets as $path => $staticOnly) {
+                $backup = dirname($path) . '/.old-' . Str::uuid();
+                PackageFiles::replace($source, $path, $staticOnly, $backup);
+                $backups[$path] = $backup;
+            }
+            SettingModel::createOrUpdate(strtolower(self::SETTING_PREFIX . $name), $values);
+        } catch (Throwable $error) {
+            foreach (array_reverse($backups, true) as $path => $backup) {
+                $failed = dirname($path) . '/.failed-' . Str::uuid();
+                rename($path, $failed);
+                if (is_dir($backup)) {
+                    rename($backup, $path);
+                }
+                File::deleteDirectory($failed);
+            }
+            throw $error;
+        }
+
+        foreach ($backups as $backup) {
+            if (is_dir($backup)) {
+                File::deleteDirectory($backup);
+            }
+        }
+        if (!$active) {
+            $this->cleanupThemeFiles($name);
+        } else {
+            Cache::forget("theme_{$name}_assets");
+        }
+        app(Setting::class)->flush();
     }
 
     /**
@@ -199,7 +281,12 @@ class ThemeService
             return true;
         }
 
-        $currentTheme = self::activeTheme();
+        return $this->locked(fn () => $this->activate($theme));
+    }
+
+    private function activate(string $theme): bool
+    {
+        $currentTheme = $this->currentName();
 
         try {
             $themePath = $this->getThemePath($theme);
@@ -211,7 +298,7 @@ class ThemeService
                 throw new Exception('Theme view file not found');
             }
 
-            $this->publish($theme);
+            $this->publishFiles($theme);
             admin_setting(['frontend_theme' => $theme, 'current_theme' => $theme]);
             if ($currentTheme !== $theme) {
                 $this->cleanupThemeFiles($currentTheme);
@@ -224,10 +311,12 @@ class ThemeService
         }
     }
 
-    /**
-     * Delete theme
-     */
     public function publish(string $theme): void
+    {
+        $this->locked(fn () => $this->publishFiles($theme));
+    }
+
+    private function publishFiles(string $theme): void
     {
         $source = $this->getThemePath($theme) ?? throw new Exception('Theme not found');
         PackageFiles::replace($source, PackageFiles::directory(public_path('theme'), $theme), true);
@@ -235,12 +324,17 @@ class ThemeService
 
     public function delete(string $theme): bool
     {
+        return $this->locked(fn () => $this->remove($theme));
+    }
+
+    private function remove(string $theme): bool
+    {
         try {
             if (in_array(strtolower($theme), array_map('strtolower', self::SYSTEM_THEMES), true)) {
                 throw new Exception('System theme cannot be deleted');
             }
 
-            if ($theme === self::activeTheme()) {
+            if ($theme === $this->currentName()) {
                 throw new Exception('Current theme cannot be deleted');
             }
 
@@ -293,8 +387,19 @@ class ThemeService
     {
         $config = admin_setting(self::SETTING_PREFIX . $theme);
         if ($config === null) {
-            $this->initConfig($theme);
-            $config = admin_setting(self::SETTING_PREFIX . $theme);
+            return $this->locked(function () use ($theme) {
+                $saved = $this->savedConfig($theme);
+                if ($saved !== null) {
+                    return $saved;
+                }
+                $schema = $this->readConfigFile($theme);
+                if (!$schema) {
+                    return null;
+                }
+                $defaults = $this->defaults($schema);
+                admin_setting([self::SETTING_PREFIX . $theme => $defaults]);
+                return $defaults;
+            });
         }
         return $config;
     }
@@ -303,6 +408,11 @@ class ThemeService
      * Update theme config
      */
     public function updateConfig(string $theme, array $config): bool
+    {
+        return $this->locked(fn () => $this->saveConfig($theme, $config));
+    }
+
+    private function saveConfig(string $theme, array $config): bool
     {
         try {
             if (!$this->getThemePath($theme)) {
@@ -319,7 +429,7 @@ class ThemeService
                 ->only($validFields)
                 ->toArray();
 
-            $currentConfig = $this->getConfig($theme) ?? [];
+            $currentConfig = $this->savedConfig($theme) ?? $this->defaults($schema);
             $newConfig = array_merge($currentConfig, $validConfig);
 
             admin_setting([self::SETTING_PREFIX . $theme => $newConfig]);
@@ -393,29 +503,19 @@ class ThemeService
         }
     }
 
-    /**
-     * Initialize theme config
-     * 
-     * @param string $theme 主题名称
-     * @param bool $preserveExisting 是否保留现有配置（更新主题时使用）
-     */
-    private function initConfig(string $theme, bool $preserveExisting = false): void
+    private function defaults(array $config): array
     {
-        $config = $this->readConfigFile($theme);
-        if (!$config) {
-            return;
+        $fields = $config['configs'] ?? [];
+        if (!is_array($fields)) {
+            throw new ApiException(__('appearance.user_config'), 422);
         }
-
-        $defaults = collect($config['configs'] ?? [])
-            ->mapWithKeys(fn($col) => [$col['field_name'] => $col['default_value'] ?? ''])
-            ->toArray();
-
-        if ($preserveExisting) {
-            $existingConfig = admin_setting(self::SETTING_PREFIX . $theme) ?? [];
-            $mergedConfig = array_merge($defaults, $existingConfig);
-            admin_setting([self::SETTING_PREFIX . $theme => $mergedConfig]);
-        } else {
-            admin_setting([self::SETTING_PREFIX . $theme => $defaults]);
+        $defaults = [];
+        foreach ($fields as $field) {
+            if (!is_string($field['field_name'] ?? null) || trim($field['field_name']) === '') {
+                throw new ApiException(__('appearance.user_config'), 422);
+            }
+            $defaults[$field['field_name']] = $field['default_value'] ?? '';
         }
+        return $defaults;
     }
 }

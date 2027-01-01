@@ -28,9 +28,15 @@ class ThemeAssetUpgradeTest extends TestCase
                 $zip->addFromString('fixture.css', "/* $version */");
                 $zip->close();
 
-                $this->assertTrue($themes->upload(new UploadedFile($path, 'fixture.zip', 'application/zip', null, true)));
+                $file = new UploadedFile($path, 'fixture.zip', 'application/zip', null, true);
                 if ($version === '1.0.0') {
+                    $this->assertTrue($themes->upload($file));
                     $this->assertTrue($themes->switch($name));
+                } else {
+                    $review = $themes->upload($file);
+                    $this->assertTrue($review['requires_confirmation']);
+                    $this->assertSame('/* 1.0.0 */', File::get(public_path("theme/$name/fixture.css")));
+                    $this->assertTrue($themes->upload($file, $review['confirmation']));
                 }
                 $this->assertSame("/* $version */", File::get(public_path("theme/$name/fixture.css")));
                 $this->assertFileDoesNotExist(public_path("theme/$name/dashboard.blade.php"));

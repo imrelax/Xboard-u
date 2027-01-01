@@ -152,7 +152,7 @@ class BatchNodeGroupsTest extends TestCase
         $this->assertFalse((bool) $node->show);
         $this->assertFalse((bool) $node->enabled);
         $this->assertEquals($machine->id, $node->machine_id);
-        $this->getJson("$base/update/check")->assertOk()->assertJsonPath('data.current_version', 'v2.5.3');
+        $this->getJson("$base/update/check")->assertOk()->assertJsonPath('data.current_version', 'v2.5.5');
     }
 
     public function test_stale_editor_cannot_undo_batch_membership_changes(): void

@@ -5,8 +5,10 @@ namespace App\Http\Middleware;
 use App\Exceptions\ApiException;
 use App\Models\Server as ServerModel;
 use App\Services\ServerService;
+use App\Support\NodeCredential;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * @deprecated use {@see ServerV2}
@@ -15,7 +17,7 @@ class Server
 {
     public function handle(Request $request, Closure $next, ?string $nodeType = null)
     {
-        $request->validate([
+        Validator::make(NodeCredential::validationInput($request), [
             'token' => [
                 'string', 'required',
                 function ($attribute, $value, $fail) {
@@ -41,7 +43,7 @@ class Server
                     $request->merge([$attribute => ServerModel::normalizeType($value)]);
                 },
             ]
-        ]);
+        ])->validate();
 
         $nodeType = $request->input('node_type', $nodeType);
         $normalizedNodeType = ServerModel::normalizeType($nodeType);

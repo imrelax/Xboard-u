@@ -1,7 +1,7 @@
 <?php
 
-// JSON admin appearance is paused.
-// use App\Services\AdminAppearanceService;
+use App\Services\AdminAppearanceService;
+use App\Http\Controllers\AdminAppearanceAssetController;
 use App\Services\ThemeService;
 use App\Services\UpdateService;
 use Illuminate\Http\Request;
@@ -20,6 +20,12 @@ use Illuminate\Support\Facades\File;
 |
 */
 
+
+Route::get('/_xb/appearance/{revision}/{asset}', AdminAppearanceAssetController::class)
+    ->where(['revision' => '[0-9a-f]{32}', 'asset' => '[0-9]{2}']);
+
+Route::get('/_xb/appearance/{revision}/ext/{name?}', [AdminAppearanceAssetController::class, 'extension'])
+    ->where('name', '.*');
 
 Route::get('/', function (Request $request) {
     if (admin_setting('app_url') && admin_setting('safe_mode_enable', 0)) {
@@ -74,12 +80,11 @@ Route::get('/', function (Request $request) {
 
 //TODO:: 兼容
 Route::get('/' . admin_setting('secure_path', admin_setting('frontend_admin_path', hash('crc32b', config('app.key')))), function (Request $request) {
-    // JSON admin appearance is paused.
-    // $temporaryDefault = $request->query('appearance') === 'default';
-    return view('admin', [
+    $temporaryDefault = $request->query('appearance') === 'default';
+    return response()->view('admin', [
         'timezone' => config('app.timezone'),
-        // 'temporaryDefault' => $temporaryDefault,
-        // 'appearanceCss' => $temporaryDefault ? '' : app(AdminAppearanceService::class)->currentCss(),
+        'temporaryDefault' => $temporaryDefault,
+        'appearance' => $temporaryDefault ? [] : app(AdminAppearanceService::class)->currentAppearance(),
         'title' => admin_setting('app_name', 'XBoard'),
         'currency' => admin_setting('currency', 'CNY'),
         'currency_symbol' => admin_setting('currency_symbol', '¥'),
@@ -90,7 +95,7 @@ Route::get('/' . admin_setting('secure_path', admin_setting('frontend_admin_path
         'version' => app(UpdateService::class)->getCurrentVersion(),
         'logo' => admin_setting('logo'),
         'secure_path' => admin_setting('secure_path', admin_setting('frontend_admin_path', hash('crc32b', config('app.key'))))
-    ]);
+    ])->header('Cache-Control', 'no-store, private');
 });
 
 Route::get('/' . (admin_setting('subscribe_path', 's')) . '/{token}', [\App\Http\Controllers\V1\Client\ClientController::class, 'subscribe'])

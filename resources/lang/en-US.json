@@ -147,5 +147,10 @@
     "traffic_reset.source.user_access": "User Access",
     "traffic_reset.reset_success": "Traffic reset successful",
     "traffic_reset.reset_failed": "Traffic reset failed, please check logs for details",
-    "traffic_reset.user_cannot_reset": "User cannot reset traffic (user not activated or no valid plan)"
+    "traffic_reset.user_cannot_reset": "User cannot reset traffic (user not activated or no valid plan)",
+    "node_migration.conflict": "The node binding or migration has changed. Refresh the list and try again.",
+    "node_migration.inactive": "The destination machine is disabled. Select another machine.",
+    "node_migration.enabled_changed": "The node was enabled or disabled by another administrator. Refresh the list and confirm again.",
+    "node_migration.config_changed": "The node configuration has changed. Refresh the list and reopen the editor.",
+    "node_migration.stale_editor": "This node editor is out of date. Reload the page and reopen the editor."
 }

@@ -38,7 +38,7 @@ class MachineRevocationTest extends TestCase
         return ServerMachine::create(['name' => 'machine', 'token' => 'initial-key', 'is_active' => true]);
     }
 
-    private function connect(ServerMachine $machine, array &$events): TcpConnection
+    private function connect(ServerMachine $machine, array &$events, ?\Workerman\Protocols\Http\Request $request = null): TcpConnection
     {
         $conn = Mockery::mock(TcpConnection::class);
         $conn->shouldReceive('send')->andReturnUsing(function ($data) use (&$events) {
@@ -49,8 +49,34 @@ class MachineRevocationTest extends TestCase
             $events[] = $data ? json_decode($data, true) : ['event' => 'close'];
         });
         $conn->shouldReceive('getRemoteIp')->andReturn('127.0.0.1');
-        $this->worker->onWebSocketConnect($conn, '/?machine_id=' . $machine->id . '&token=' . $machine->token);
+        $this->worker->onWebSocketConnect($conn, $request ?? '/?machine_id=' . $machine->id . '&token=' . $machine->token);
         return $conn;
+    }
+
+    public function test_real_upgrade_requests_accept_one_header_and_reject_conflicting_sources(): void
+    {
+        $machine = $this->machine();
+        $value = 'Bearer xbnode1.' . rtrim(strtr(base64_encode($machine->token), '+/', '-_'), '=');
+        $header = "Authorization: $value\r\n";
+        foreach ([
+            [$header . $header, ''], [$header, '&token='], [$header, '&token=' . $machine->token],
+            ["authorization: Bearer invalid\r\n", ''], ["Authorization: \r\n", '&token=' . $machine->token],
+            [$header, ''],
+        ] as [$lines, $suffix]) {
+            $events = [];
+            $request = new \Workerman\Protocols\Http\Request(
+                "GET /ws?machine_id={$machine->id}{$suffix} HTTP/1.1\r\nHost: example.test\r\n{$lines}\r\n"
+            );
+            $conn = $this->connect($machine, $events, $request);
+            try {
+                $valid = $lines === $header && $suffix === '';
+                $this->assertSame($valid ? 'auth.success' : 'error', $events[0]['event']);
+                $this->assertSame($valid ? $conn : null, NodeRegistry::getMachine($machine->id));
+                $this->assertStringNotContainsString($machine->token, json_encode($events));
+            } finally {
+                $this->worker->onClose($conn);
+            }
+        }
     }
 
     public function test_admin_changes_publish_only_committed_invalidations_and_rest_rejects_old_credentials(): void

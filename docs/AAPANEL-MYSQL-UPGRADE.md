@@ -70,7 +70,7 @@ docker compose up -d
 
 ## 5. 配置 Nginx 反向代理
 
-在 aaPanel 的网站配置中将根路径转发到 `http://127.0.0.1:7001`，替换原有的根路径 `location`，不要重复添加。配置示例：
+在 aaPanel 的网站配置中将根路径转发到 `http://127.0.0.1:7001`，用以下配置替换原有的根路径 `location`，不要重复添加。
 
 ```nginx
 location ^~ / {
@@ -89,15 +89,24 @@ location ^~ / {
 
 保存并重新加载 Nginx，为域名配置 HTTPS，然后通过域名访问面板。容器内置 Caddy 统一处理 7001 端口上的网页及 WebSocket，不需要另加 `/ws/` 代理或单独暴露 8076 端口。
 
+**节点请求与日志**　除了容器内的 Caddy，还要检查 aaPanel 的 Nginx 访问日志、错误日志及上游 CDN。避免记录完整请求地址、令牌或认证头。计划使用节点请求头认证时，先确认 HTTP 和 WebSocket 都能透传 `Authorization`。详见[日志检查及认证切换](UPGRADE-XBOARD-U.md#先保护日志再切换认证)。
+
+**使用 ZIP 主题时**，确认 `/_xb/appearance/` 下的图片、JS 和 CSS 都转发到面板。不要让网站静态缓存规则拦截这些请求，也不要缓存管理端 HTML。检查 Nginx 的请求体限制和 PHP 上传限制，为管理端 ZIP（最大 4 MiB）和表单数据留足空间。若同时上传用户端主题，按其 10 MiB 的文件上限预留空间。详见[主题部署与排错](admin-appearances/README.md#部署备份与排错)。
+
 ## 更新与日常管理
 
-先备份数据库、`.env`、主题及插件，保留原有目录挂载。若 Compose 固定了面板镜像版本，请先将标签改为 `v2.5.3`。在原网站目录执行以下命令。
+先备份数据库、`.env`、主题和插件目录，保留原有挂载。备份 `storage/theme/` 时请包含隐藏目录 `.admin-appearances/`。使用过开发期管理端 ZIP 的站点先核对[原有存储格式](UPGRADE-XBOARD-U.md#切换前按原环境处理)。
+
+若使用 `latest`，可在原网站目录直接执行以下命令。若固定了面板镜像版本，请先将镜像标签改为 `v2.5.5`。
 
 ```bash
 docker compose pull && docker compose up -d
 ```
 
-容器启动时会执行 `php artisan xboard:update`，无需再次运行安装命令。从 v2.5.2 [升级到 v2.5.3](v2.4%20-%20lastest%20二次开发功能说明.md#升级到-v253) 无需更新节点端，也没有新增数据库迁移。从 v2.5.1 或更早版本升级时，请在日志中确认 [v2.5.2 引入的插件迁移](v2.4%20-%20lastest%20二次开发功能说明.md#升级到-v252)已完成。
+已有面板在容器启动时会执行 `php artisan xboard:update`，无需再次运行安装命令。从 v2.5.2、v2.5.3 或 v2.5.4 [升级到 v2.5.5](v2.4%20-%20lastest%20二次开发功能说明.md#升级到-v255) 无新增数据库迁移。从 v2.5.1 或更早版本升级时，请在日志中确认 [v2.5.2 引入的插件迁移](v2.4%20-%20lastest%20二次开发功能说明.md#升级到-v252)已完成。
+
+- **节点与订阅**　更新所有面板实例并刷新管理页，确认节点同步和上报正常。旧节点可继续使用，原生 sing-box 用户刷新原订阅即可。使用[迁移前即时上报](UPGRADE-XBOARD-U.md#迁移前即时上报)或请求头认证时，再将相关节点更新至 [xboard-node-u v2.5.5](https://github.com/Toto0912/xboard-node-u/releases) 或更高版本。
+- **管理端外观**　从 v2.5.3 升级时，原有有效 JSON 配色可能重新生效。进入「系统管理 → 主题配置 → 管理端主题」核对外观，启用第三方主题前先保存[强制默认外观地址](admin-appearances/README.md)。更新镜像不会自动安装或替换极光主题。
 
 ```bash
 docker compose logs --tail=100 -f  # 查看日志

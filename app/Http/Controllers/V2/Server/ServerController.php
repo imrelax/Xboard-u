@@ -37,7 +37,10 @@ class ServerController extends Controller
         }
 
         return response()->json([
-            'capabilities' => ['traffic_batch_v1' => TrafficBatchCapability::available()],
+            'capabilities' => [
+                'traffic_batch_v1' => TrafficBatchCapability::available(),
+                'node_header_auth_v1' => config('node_auth.header_auth_v1', false),
+            ],
             'websocket' => $websocket,
             'settings' => [
                 'push_interval' => (int) admin_setting('server_push_interval', 60),

@@ -30,16 +30,21 @@ class RequestLog
             $this->record($request, $actorId, $action, 'failed');
             throw $e;
         }
-        $this->record($request, $actorId, $action, $response->getStatusCode() < 400 ? 'success' : 'failed');
+        $this->record($request, $actorId, $action, $response->getStatusCode() < 400 ? 'success' : 'failed', $response->isSuccessful());
         return $response;
     }
 
-    private function record($request, int $actorId, string $action, string $outcome): void
+    private function record($request, int $actorId, string $action, string $outcome, bool $successfulResponse = false): void
     {
         try {
             $data = ['fields' => array_keys($request->all())];
             $id = $request->input('id');
-            if (is_int($id) || (is_string($id) && ctype_digit($id))) {
+            if (str_starts_with($action, 'theme_appearance.')) {
+                $data['fields'] = array_values(array_intersect($data['fields'], ['file', 'id', 'expected', 'confirmation', 'revision', 'settings']));
+                if ($successfulResponse && is_string($id) && preg_match('/\A[a-z0-9_-]{1,80}\z/', $id)) {
+                    $data['id'] = $id;
+                }
+            } elseif (is_int($id) || (is_string($id) && ctype_digit($id))) {
                 $data['id'] = (int) $id;
             }
             $lifecycle = in_array($action, ['user.update','user.ban','user.unban','user.resetSecret','user.destroy','user.generate'], true);

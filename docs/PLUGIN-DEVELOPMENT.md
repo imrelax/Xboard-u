@@ -122,7 +122,7 @@ Xboard-u 在 `GET /plugin/getPlugins` 的对应条目里补充 `admin_crud_avail
 
 ## 6. 插件只读图表
 
-Xboard-u 从 v2.5.3 起支持插件只读图表。在 `config.json` 的 `admin_crud` 中为只读页面增加 `chart` 即可。沿用 `admin_menus` 的可选菜单、`api.list` 的 GET 路由、管理员权限和操作日志。安装包可参考[流量趋势](plugin-examples/TrafficTrend/README.md)和[完整声明](plugin-examples/TrafficTrend/config.json)。面板不自动添加统计菜单。
+Xboard-u 从 v2.5.3 起支持插件只读图表。在 `config.json` 的 `admin_crud` 中为只读页面增加 `chart` 即可。沿用 `admin_menus` 的可选菜单、`api.list` 的 GET 路由、管理员权限和操作日志。安装包可参考[流量趋势](plugin-examples/README.md#流量趋势)和[完整声明](plugin-examples/TrafficTrend/config.json)。面板不自动添加统计菜单。
 
 下面的对象就是 `admin_crud.traffic`。如需同一份数据的编辑页，请另声明一个普通表格页面。图表页的 `actions.create`、`actions.edit`、`actions.delete` 均不能为 `true`，即使没有声明表单或写入路由也一样。图表声明无效时只提示该页错误，列表地址不可用时暂停查询。未声明 `chart` 的表格沿用原行为。
 

@@ -4,6 +4,7 @@ namespace App\WebSocket;
 
 use App\Models\Server;
 use App\Services\DeviceStateService;
+use App\Services\NodeMigration;
 use App\Services\NodeRegistry;
 use App\Services\Plugin\HookManager;
 use App\Services\ServerService;
@@ -14,6 +15,13 @@ use Workerman\Connection\TcpConnection;
 
 class NodeEventHandlers
 {
+    public static function handleTrafficFlushed(TcpConnection $conn, int $nodeId, array $data): void
+    {
+        if (!empty($conn->machineId) && ($data['node_id'] ?? null) === $nodeId) {
+            NodeMigration::acknowledge($conn->machineId, $conn->wsOwner, $nodeId, $data);
+        }
+    }
+
     /**
      * Handle pong heartbeat
      */

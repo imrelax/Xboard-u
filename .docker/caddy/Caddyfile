@@ -11,7 +11,18 @@
 	persist_config off
 	log {
 		output stdout
-		format console
+		# Legacy nodes authenticate in the query string. Filter the log copy
+		# only, including proxy errors while Octane or the WS worker is down.
+		format filter {
+			wrap console
+			fields {
+				request>uri regexp "[?].*$" ""
+				request>headers delete
+				resp_headers delete
+				headers delete
+				uri regexp "[?].*$" ""
+			}
+		}
 	}
 	servers {
 		trusted_proxies static 0.0.0.0/0 ::/0
@@ -19,6 +30,16 @@
 }
 
 :{$CADDY_LISTEN_PORT:7001} {
+	# Octane may only see the last Authorization value. Caddy joins
+	# repeated values with commas, which are never valid node credentials.
+	@duplicateNodeAuth {
+		method GET
+		path /api/v1/server/UniProxy/config /api/v1/server/UniProxy/user /api/v2/server/config /api/v2/server/user /ws
+		header Authorization *
+		expression `{http.request.header.Authorization}.contains(",")`
+	}
+	respond @duplicateNodeAuth 400
+
 	@ws path /ws
 	reverse_proxy @ws 127.0.0.1:{$WS_PORT:8076}
 

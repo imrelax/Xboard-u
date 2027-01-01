@@ -15,6 +15,8 @@
       currency: @json($currency ?? 'CNY'),
       currency_symbol: @json($currency_symbol ?? '¥'),
       timezone: @json($timezone ?? 'Asia/Shanghai'),
+      appearance: @json($appearance['settings'] ?? null),
+      appearanceExtension: @json($appearance['descriptor'] ?? null),
       secure_path: @json($secure_path)
     };
   </script>
@@ -72,9 +74,7 @@
       <script type="module" crossorigin src="/assets/admin/{{ $js }}"></script>
     @endforeach
   @endif
-  {{-- JSON admin appearance is paused.
-  <style id="xboard-admin-appearance" @if($temporaryDefault ?? false) data-temporary-default @endif>{!! $appearanceCss ?? '' !!}</style>
-  --}}
+  <style id="xboard-admin-appearance" @if($temporaryDefault ?? false) data-temporary-default @endif>{!! $appearance['css'] ?? '' !!}</style>
 </head>
 
 <body>

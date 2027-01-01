@@ -664,8 +664,6 @@ class SingBox extends AbstractProtocol
                     : (bool) data_get($protocol_settings, 'tls_settings.allow_insecure', false),
             ];
 
-            $this->appendUtls($tlsConfig, $protocol_settings);
-
             switch ($tlsMode) {
                 case 1:
                     $this->appendEch($tlsConfig, data_get($protocol_settings, 'tls_settings.ech'));
@@ -683,6 +681,7 @@ class SingBox extends AbstractProtocol
                     break;
             }
 
+            $this->appendUtls($tlsConfig, $protocol_settings);
             $array['tls'] = $tlsConfig;
         }
 
@@ -983,6 +982,22 @@ class SingBox extends AbstractProtocol
 
     protected function appendUtls(&$tlsConfig, $protocol_settings)
     {
+        // sing-box's REALITY client cannot be constructed without uTLS, even
+        // if a different outbound is selected. Leave ordinary TLS unchanged.
+        if (($tlsConfig['reality']['enabled'] ?? false) === true) {
+            $utls = data_get($protocol_settings, 'utls');
+            $fingerprint = Helper::getTlsFingerprint($utls);
+            $supported = [
+                'chrome', 'firefox', 'edge', 'safari', '360', 'qq', 'ios', 'android', 'randomized',
+                'chrome_psk', 'chrome_psk_shuffle', 'chrome_padding_psk_shuffle', 'chrome_pq', 'chrome_pq_psk',
+            ];
+            $tlsConfig['utls'] = [
+                'enabled' => true,
+                'fingerprint' => in_array($fingerprint, $supported, true) ? $fingerprint : 'chrome',
+            ];
+            return;
+        }
+
         if ($utls = data_get($protocol_settings, 'utls')) {
             if (data_get($utls, 'enabled')) {
                 $tlsConfig['utls'] = [

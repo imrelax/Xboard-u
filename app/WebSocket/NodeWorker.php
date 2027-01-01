@@ -4,6 +4,7 @@ namespace App\WebSocket;
 
 use App\Models\Server;
 use App\Models\ServerMachine;
+use App\Support\NodeCredential;
 use App\Services\DeviceStateService;
 use App\Services\NodeRegistry;
 use App\Services\NodeSyncService;
@@ -35,6 +36,7 @@ class NodeWorker
     private array $pendingDevicePushes = [];
 
     private array $handlers = [
+        'traffic.flushed' => [NodeEventHandlers::class, 'handleTrafficFlushed'],
         'pong' => [NodeEventHandlers::class, 'handlePong'],
         'node.status' => [NodeEventHandlers::class, 'handleNodeStatus'],
         'report.devices' => [NodeEventHandlers::class, 'handleDeviceReport'],
@@ -225,13 +227,18 @@ class NodeWorker
         $conn->lastPongAt = time();
         $conn->wsOwner = bin2hex(random_bytes(16));
         $queryString = '';
+        $headers = [];
         if (is_string($httpMessage)) {
             $queryString = parse_url($httpMessage, PHP_URL_QUERY) ?? '';
         } elseif ($httpMessage instanceof \Workerman\Protocols\Http\Request) {
             $queryString = $httpMessage->queryString();
+            // Workerman normalizes repeated header names. Keep their count for authentication.
+            preg_match_all('/^Authorization:[ \t]*([^\r\n]*?)[ \t]*\r?$/mi', $httpMessage->rawHead(), $matches);
+            $headers = $matches[1];
         }
 
         parse_str($queryString, $params);
+        $params['token'] = NodeCredential::resolve($headers, $params);
 
         if (isset($conn->authTimer)) {
             Timer::del($conn->authTimer);
