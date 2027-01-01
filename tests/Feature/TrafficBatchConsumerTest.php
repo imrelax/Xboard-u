@@ -49,6 +49,30 @@ class TrafficBatchConsumerTest extends TestCase
         }
     }
 
+    public function test_prune_batches_deletes_completed_receipts_past_retention(): void
+    {
+        $table = DB::table('v2_traffic_batches');
+        $old = now()->subDays(100)->timestamp;
+        $recent = now()->subDays(10)->timestamp;
+        $ids = [];
+        foreach ([['client', $old], ['legacy', $old], ['client', $recent], ['client', null], ['client', $old]] as [$source, $completion]) {
+            $ids[] = $table->insertGetId(['server_id' => 1, 'batch_id' => (string) Str::uuid(),
+                'digest' => str_repeat('a', 64), 'source' => $source, 'received_at' => $old,
+                'record_at' => $old, 'activity_type' => 'vless', 'protocol' => 'vless', 'stat_server_id' => 1,
+                'rate' => 1, 'completed_at' => $completion]);
+        }
+        // A receipt with an outstanding task must survive even when completed_at is old.
+        DB::table('v2_traffic_batch_tasks')->insert(['receipt_id' => $ids[4], 'kind' => 'usage', 'available_at' => $old]);
+
+        $this->artisan('traffic:prune-batches --dry-run')->assertSuccessful();
+        $this->assertSame(5, $table->count());
+        $this->artisan('traffic:prune-batches --days=0')->assertFailed();
+        $this->artisan('traffic:prune-batches')->assertSuccessful();
+        $this->assertEquals([$ids[2], $ids[3], $ids[4]], $table->orderBy('id')->pluck('id')->all());
+        $this->artisan('traffic:prune-batches')->assertSuccessful();
+        $this->assertEquals([$ids[2], $ids[3], $ids[4]], $table->orderBy('id')->pluck('id')->all());
+    }
+
     private function receipt(float $rate = 1): array
     {
         Bus::fake();
