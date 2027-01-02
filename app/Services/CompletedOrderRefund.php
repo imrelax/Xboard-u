@@ -43,7 +43,7 @@ class CompletedOrderRefund
             'balance_paid' => (int) $order->balance_amount,
             'channel_paid' => (int) $order->total_amount + (int) $order->handling_amount,
             'fee' => (int) $order->handling_amount,
-            'can_return_to_channel' => (bool) $order->payment_id && ((int) $order->total_amount + (int) $order->handling_amount > 0),
+            'can_return_to_channel' => (int) $order->total_amount + (int) $order->handling_amount > 0,
             'refund' => $order->refund,
             ...$this->rollback($order, $user),
         ];
@@ -164,7 +164,7 @@ class CompletedOrderRefund
             if ($debits === null) {
                 throw new ApiException('已结算佣金尚未确认追回或无法从原钱包扣回', 409);
             }
-            if ($method === 'original' && ($cash <= 0 || !$order->payment_id)) {
+            if ($method === 'original' && $cash <= 0) {
                 throw new ApiException('该订单没有可原路退回的渠道实收', 422);
             }
             $refund = $order->refund()->create([

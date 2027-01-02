@@ -128,9 +128,11 @@ class CompletedOrderRefundTest extends TestCase
     public function test_legacy_original_refund_applies_confirmed_entitlement_only_after_channel_receipt(): void
     {
         [$user, $order] = $this->fixture();
-        $order->update(['fulfillment_snapshot' => null]);
+        $order->update(['fulfillment_snapshot' => null, 'payment_id' => null]);
         $refunds = app(CompletedOrderRefund::class);
-        $review = ['revision' => $refunds->preview($order)['review_revision'], 'plan_id' => $order->plan_id,
+        $preview = $refunds->preview($order);
+        $this->assertTrue($preview['can_return_to_channel']);
+        $review = ['revision' => $preview['review_revision'], 'plan_id' => $order->plan_id,
             'expired_at' => time() + 86400, 'quota_gib' => 1];
         $pending = $refunds->start($order, 1, 'original', 'Legacy review', $review);
         $this->assertSame('pending', $pending->state);
