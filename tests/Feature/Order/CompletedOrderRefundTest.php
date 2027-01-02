@@ -1,0 +1,99 @@
+<?php
+
+namespace Tests\Feature\Order;
+
+use App\Models\Order;
+use App\Models\User;
+use App\Models\UserBalanceLog;
+use App\Services\CompletedOrderRefund;
+use App\Services\OrderService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class CompletedOrderRefundTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function user(array $attributes = []): User
+    {
+        return User::withoutEvents(fn () => User::create($attributes + [
+            'uuid' => (string) Str::uuid(), 'email' => Str::random(12).'@example.test',
+            'password' => 'fixture', 'token' => Str::random(32),
+        ]));
+    }
+
+    private function fixture(bool $reset = false): array
+    {
+        $plan = $this->createSalePlan(['name' => 'Refund fixture', 'group_id' => 1, 'transfer_enable' => 2]);
+        $user = $this->user([
+            'plan_id' => $plan->id, 'group_id' => 1, 'transfer_enable' => 100,
+            'expired_at' => time() + 86400, 'next_reset_at' => time() + 3600,
+            'reset_count' => 1, 'u' => 60, 'd' => 20, 'balance' => 15,
+        ]);
+        $order = Order::create([
+            'user_id' => $user->id, 'plan_id' => $plan->id, 'trade_no' => Str::random(24),
+            'period' => 'month_price', 'type' => $reset ? Order::TYPE_NEW_PURCHASE : Order::TYPE_RENEWAL,
+            'status' => Order::STATUS_PROCESSING, 'paid_at' => time(), 'payment_id' => 1,
+            'total_amount' => 100, 'handling_amount' => 5, 'balance_amount' => 20,
+        ]);
+        (new OrderService($order))->open();
+        $this->assertSame(Order::STATUS_COMPLETED, (int) $order->fresh()->status);
+        $user->refresh()->forceFill(['u' => $reset ? 35 : 95, 'd' => $reset ? 15 : 35])->saveQuietly();
+        return [$user, $order->fresh()];
+    }
+
+    public function test_balance_refund_preserves_overage_and_is_idempotent_through_admin_api(): void
+    {
+        [$user, $order] = $this->fixture();
+        Sanctum::actingAs($this->user(['is_admin' => true]));
+        $base = '/api/v2/'.hash('crc32b', config('app.key')).'/order';
+        $this->getJson($base.'/refundPreview?trade_no='.$order->trade_no)->assertOk()
+            ->assertJsonPath('data.excess', 30)->assertJsonPath('data.channel_paid', 105);
+        for ($i = 0; $i < 2; $i++) {
+            $this->postJson($base.'/startRefund', [
+                'trade_no' => $order->trade_no, 'method' => 'balance', 'reason' => 'Test',
+            ])->assertOk()->assertJsonPath('data.state', 'completed');
+        }
+        $this->assertEquals([100, 95, 35, 140], array_values($user->fresh()->only(['transfer_enable', 'u', 'd', 'balance'])));
+        $this->assertSame(1, UserBalanceLog::where('order_no', $order->trade_no)->where('type', UserBalanceLog::TYPE_REFUND)->count());
+        Sanctum::actingAs($user);
+        $this->getJson('/api/v1/user/order/fetch?status=5')->assertOk()
+            ->assertJsonPath('data.0.status', Order::STATUS_REFUNDED)
+            ->assertJsonPath('data.0.refund.balance_amount', 125)
+            ->assertJsonMissingPath('data.0.refund.reason');
+    }
+
+    public function test_original_refund_combines_same_cycle_usage_and_only_credits_the_balance_portion(): void
+    {
+        [$user, $order] = $this->fixture(reset: true);
+        $refunds = app(CompletedOrderRefund::class);
+        $pending = $refunds->start($order, 1, 'original', 'Test');
+        $this->assertSame('pending', $pending->state);
+        $this->assertSame(Order::STATUS_REFUND_PENDING, (int) $order->fresh()->status);
+        $this->assertSame(15, (int) $user->fresh()->balance);
+        $this->assertSame('completed', $refunds->confirm($order, 2, 'gateway-test')->state);
+        $this->assertSame('completed', $refunds->confirm($order, 2, 'gateway-test')->state);
+        $this->assertEquals([100, 95, 35, 35], array_values($user->fresh()->only(['transfer_enable', 'u', 'd', 'balance'])));
+    }
+
+    public function test_external_refund_receipt_survives_a_conflicting_entitlement_change(): void
+    {
+        [$user, $order] = $this->fixture();
+        $refunds = app(CompletedOrderRefund::class);
+        $refunds->start($order, 1, 'original', 'Test');
+        $user->forceFill(['transfer_enable' => 1234])->saveQuietly();
+        $refund = $refunds->confirm($order, 2, 'gateway-conflict');
+        $this->assertSame('channel_refunded', $refund->state);
+        $this->assertSame('gateway-conflict', $refund->channel_reference);
+        $this->assertSame(Order::STATUS_REFUND_PENDING, (int) $order->fresh()->status);
+        $this->assertSame(1234, (int) $user->fresh()->transfer_enable);
+        $this->assertSame(15, (int) $user->fresh()->balance);
+        $closed = $refunds->resolve($order, 3, 'Current entitlement reviewed');
+        $this->assertSame('completed', $closed->state);
+        $this->assertSame(1234, $closed->restored_entitlement['transfer_enable']);
+        $this->assertSame(35, (int) $user->fresh()->balance);
+        $this->assertSame(Order::STATUS_REFUNDED, (int) $order->fresh()->status);
+    }
+}

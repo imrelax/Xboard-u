@@ -118,7 +118,7 @@ class OrderModuleAuditTest extends TestCase
         $this->postJson('/api/v1/user/order/cancel', ['trade_no' => [$order->trade_no]])
             ->assertStatus(422)->assertJsonPath('message', __('Invalid parameter'));
         $this->getJson('/api/v1/user/order/fetch?status=4')->assertOk();
-        $this->getJson('/api/v1/user/order/fetch?status=5')->assertUnprocessable();
+        $this->getJson('/api/v1/user/order/fetch?status=7')->assertUnprocessable();
     }
 
     public function test_user_order_status_filter_returns_discounted_orders(): void

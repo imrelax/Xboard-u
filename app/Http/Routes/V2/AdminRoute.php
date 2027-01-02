@@ -140,6 +140,10 @@ class AdminRoute
                 $router->post('/paid', [OrderController::class, 'paid']);
                 $router->post('/cancel', [OrderController::class, 'cancel']);
                 $router->post('/retry', [OrderController::class, 'retry']);
+                $router->get('/refundPreview', [OrderController::class, 'refundPreview']);
+                $router->post('/startRefund', [OrderController::class, 'startRefund']);
+                $router->post('/resolveRefund', [OrderController::class, 'resolveRefund']);
+                $router->post('/confirmRefund', [OrderController::class, 'confirmRefund']);
                 $router->post('/confirmResetRefund', [OrderController::class, 'confirmResetRefund']);
                 $router->post('/detail', [OrderController::class, 'detail']);
             });

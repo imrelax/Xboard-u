@@ -19,8 +19,16 @@ class OrderResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $data = parent::toArray($request);
+        unset($data['refund']);
         return [
-            ...parent::toArray($request),
+            ...$data,
+            'refund' => $this->when($this->relationLoaded('refund') && $this->refund?->state === 'completed', fn () => [
+                'method' => $this->refund->method,
+                'balance_amount' => $this->refund->balance_amount,
+                'channel_amount' => $this->refund->channel_amount,
+                'refunded_at' => $this->refund->refunded_at,
+            ]),
             'period' => PlanService::getLegacyPeriod((string)$this->period),
             'plan' => $this->whenLoaded('plan', fn() => PlanResource::make($this->plan)),
             'payment' => $this->whenLoaded('payment', fn() => $this->payment ? [

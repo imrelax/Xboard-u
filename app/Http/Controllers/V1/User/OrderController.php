@@ -27,9 +27,9 @@ class OrderController extends Controller
     public function fetch(Request $request)
     {
         $request->validate([
-            'status' => 'nullable|integer|in:0,1,2,3,4',
+            'status' => 'nullable|integer|in:0,1,2,3,4,5,6',
         ]);
-        $orders = Order::with('plan')
+        $orders = Order::with(['plan', 'refund'])
             ->where('user_id', $request->user()->id)
             ->when($request->input('status') !== null, function ($query) use ($request) {
                 $query->where('status', $request->input('status'));
@@ -45,7 +45,7 @@ class OrderController extends Controller
         $request->validate([
             'trade_no' => 'required|string',
         ]);
-        $order = Order::with(['payment', 'plan'])
+        $order = Order::with(['payment', 'plan', 'refund'])
             ->where('user_id', $request->user()->id)
             ->where('trade_no', $request->input('trade_no'))
             ->first();
@@ -53,7 +53,7 @@ class OrderController extends Controller
             return $this->fail([400, __('Order does not exist or has been paid')]);
         }
         $order['try_out_plan_id'] = (int) admin_setting('try_out_plan_id');
-        if (!$order->plan) {
+        if (!$order->plan && !in_array((int) $order->status, [Order::STATUS_REFUNDED, Order::STATUS_REFUND_PENDING], true)) {
             return $this->fail([400, __('Subscription plan does not exist')]);
         }
         if ($order->surplus_order_ids) {

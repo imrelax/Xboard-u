@@ -160,6 +160,7 @@ class OrderService
                 // Keep a previously paid, oversubscribed sale in PROCESSING for check:order to retry.
                 return null;
             }
+            $before = CompletedOrderRefund::snapshot($this->user);
             HookManager::call('order.open.before', $order);
 
             if ($order->surplus_credit) {
@@ -217,6 +218,7 @@ class OrderService
 
             // Record successful fulfillment in the same transaction as the entitlement
             // and status changes, independently of payment and commission updates.
+            $order->fulfillment_snapshot = ['before' => $before, 'after' => CompletedOrderRefund::snapshot($this->user)];
             $order->completed_at = time();
             $order->status = Order::STATUS_COMPLETED;
             if (!$order->save()) {

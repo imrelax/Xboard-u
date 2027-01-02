@@ -48,12 +48,13 @@ class Order extends Model
     protected $table = 'v2_order';
     protected $dateFormat = 'U';
     protected $guarded = ['id'];
-    protected $hidden = ['coupon_quota_deducted', 'surplus_basis', 'service_opened_at', 'service_expires_at', 'completed_at', 'reset_refund_reference', 'reset_refund_operator_id'];
+    protected $hidden = ['fulfillment_snapshot', 'coupon_quota_deducted', 'surplus_basis', 'service_opened_at', 'service_expires_at', 'completed_at', 'reset_refund_reference', 'reset_refund_operator_id'];
     protected $casts = [
         'created_at' => 'timestamp',
         'updated_at' => 'timestamp',
         'completed_at' => 'integer',
         'surplus_order_ids' => 'array',
+        'fulfillment_snapshot' => 'array',
         'surplus_basis' => 'array',
         'handling_amount' => 'integer',
         'coupon_quota_deducted' => 'boolean',
@@ -65,6 +66,9 @@ class Order extends Model
     const STATUS_COMPLETED = 3; // 已完成
     const STATUS_DISCOUNTED = 4; // 已折抵
 
+    const STATUS_REFUNDED = 5;
+    const STATUS_REFUND_PENDING = 6;
+
     const COMMISSION_ELIGIBLE_STATUSES = [self::STATUS_COMPLETED, self::STATUS_DISCOUNTED];
 
     public static $statusMap = [
@@ -73,6 +77,8 @@ class Order extends Model
         self::STATUS_CANCELLED => '已取消',
         self::STATUS_COMPLETED => '已完成',
         self::STATUS_DISCOUNTED => '已折抵',
+        self::STATUS_REFUNDED => '已退款',
+        self::STATUS_REFUND_PENDING => '退款处理中',
     ];
 
     const TYPE_NEW_PURCHASE = 1; // 新购
@@ -89,6 +95,11 @@ class Order extends Model
     /**
      * 获取与订单关联的支付方式
      */
+    public function refund(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(OrderRefund::class);
+    }
+
     public function payment(): BelongsTo
     {
         return $this->belongsTo(Payment::class, 'payment_id', 'id');

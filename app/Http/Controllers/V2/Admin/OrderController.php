@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\Plan;
 use App\Models\User;
 use App\Services\OrderService;
+use App\Services\CompletedOrderRefund;
 use App\Services\PlanService;
 use App\Services\UserService;
 use App\Utils\Helper;
@@ -45,7 +46,7 @@ class OrderController extends Controller
 
         if ($request->boolean('is_commission')) {
             $orderModel->whereNotNull('invite_user_id')
-                ->whereNotIn('status', [0, 2])
+                ->whereIn('status', [Order::STATUS_PROCESSING, ...Order::COMMISSION_ELIGIBLE_STATUSES])
                 ->where('commission_balance', '>', 0);
         }
 
@@ -349,6 +350,45 @@ class OrderController extends Controller
             return $this->fail([409, '用户当前订阅已变更或失效，已收款订单保持开通中，请核对订单后处理']);
         }
         return $this->fail([409, '当前订阅容量不足，订单保持开通中，将在有席位时自动开通']);
+    }
+
+    public function refundPreview(Request $request, CompletedOrderRefund $service)
+    {
+        return $this->success($service->preview($this->orderForRefund($request)));
+    }
+
+    public function startRefund(Request $request, CompletedOrderRefund $service)
+    {
+        $input = $request->validate(['method' => 'required|in:balance,original', 'reason' => 'required|string|max:500']);
+        return $this->success($service->start(
+            $this->orderForRefund($request), (int) $request->user()->id, $input['method'], $input['reason'],
+        ));
+    }
+
+    public function confirmRefund(Request $request, CompletedOrderRefund $service)
+    {
+        $input = $request->validate(['reference' => 'required|string|max:128']);
+        try {
+            return $this->success($service->confirm(
+                $this->orderForRefund($request), (int) $request->user()->id, $input['reference'],
+            ));
+        } catch (UniqueConstraintViolationException) {
+            return $this->fail([409, '该退款凭证已关联其他订单']);
+        }
+    }
+
+    public function resolveRefund(Request $request, CompletedOrderRefund $service)
+    {
+        $input = $request->validate(['resolution' => 'required|string|max:500']);
+        return $this->success($service->resolve(
+            $this->orderForRefund($request), (int) $request->user()->id, $input['resolution'],
+        ));
+    }
+
+    private function orderForRefund(Request $request): Order
+    {
+        $input = $request->validate(['trade_no' => 'required|string|max:64']);
+        return Order::query()->useWritePdo()->where('trade_no', $input['trade_no'])->firstOrFail();
     }
 
     public function confirmResetRefund(Request $request)

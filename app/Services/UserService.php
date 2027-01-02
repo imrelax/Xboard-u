@@ -114,7 +114,7 @@ class UserService
 
     public function isNotCompleteOrderByUserId(int $userId): bool
     {
-        $order = Order::whereIn('status', [0, 1])
+        $order = Order::whereIn('status', [Order::STATUS_PENDING, Order::STATUS_PROCESSING, Order::STATUS_REFUND_PENDING])
             ->where('user_id', $userId)
             ->first();
         if (!$order) {
