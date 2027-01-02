@@ -66,6 +66,11 @@ class InviteController extends Controller
             (int)User::where('invite_user_id', $user->id)->count(),
             //有效的佣金
             (int)CommissionLog::where('invite_user_id', $user->id)
+                ->whereNotExists(function ($query) {
+                    $query->selectRaw('1')->from('v2_order')
+                        ->whereColumn('v2_order.trade_no', 'v2_commission_log.trade_no')
+                        ->where('v2_order.status', Order::STATUS_REFUNDED);
+                })
                 ->sum('get_amount'),
             //确认中的佣金
             (int) $pendingCommission,

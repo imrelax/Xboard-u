@@ -96,4 +96,71 @@ class CompletedOrderRefundTest extends TestCase
         $this->assertSame(35, (int) $user->fresh()->balance);
         $this->assertSame(Order::STATUS_REFUNDED, (int) $order->fresh()->status);
     }
+    public function test_legacy_manual_refund_debits_settled_commission_and_keeps_actual_usage(): void
+    {
+        [$user, $order] = $this->fixture();
+        $inviter = $this->user(['commission_balance' => 40]);
+        $order->update(['fulfillment_snapshot' => null, 'invite_user_id' => $inviter->id,
+            'commission_status' => 2, 'actual_commission_balance' => 30]);
+        \App\Models\CommissionLog::create(['trade_no' => $order->trade_no, 'user_id' => $user->id,
+            'invite_user_id' => $inviter->id, 'get_amount' => 30, 'order_amount' => 100]);
+        \App\Models\CommissionBalanceLog::record($inviter, 30, 'earning', $order->trade_no);
+        $admin = $this->user(['is_admin' => true]);
+        Sanctum::actingAs($admin);
+        $base = '/api/v2/'.hash('crc32b', config('app.key')).'/order';
+        $preview = $this->getJson($base.'/refundPreview?trade_no='.$order->trade_no)->assertOk()
+            ->assertJsonPath('data.commission_debit_available', true)->json('data');
+        $input = ['trade_no' => $order->trade_no, 'method' => 'balance', 'reason' => 'Legacy review',
+            'review' => ['revision' => $preview['review_revision'], 'plan_id' => null, 'expired_at' => null, 'quota_gib' => 0]];
+        $this->postJson($base.'/startRefund', $input)->assertStatus(409);
+        $input['review']['commission_action'] = 'wallet';
+        for ($i = 0; $i < 2; $i++) {
+            $this->postJson($base.'/startRefund', $input)->assertOk()->assertJsonPath('data.state', 'completed');
+        }
+        $this->assertEquals([0, 95, 35, 140], array_values($user->fresh()->only(['transfer_enable', 'u', 'd', 'balance'])));
+        $this->assertSame(10, (int) $inviter->fresh()->commission_balance);
+        $this->assertSame(1, \App\Models\CommissionBalanceLog::where('reference', $order->trade_no)->where('type', 'refund')->count());
+        Sanctum::actingAs($user);
+        $this->getJson('/api/v1/user/order/fetch?status=5')->assertOk()
+            ->assertJsonPath('data.0.refund.balance_amount', 125)->assertJsonMissingPath('data.0.refund.manual_review');
+    }
+
+    public function test_legacy_original_refund_applies_confirmed_entitlement_only_after_channel_receipt(): void
+    {
+        [$user, $order] = $this->fixture();
+        $order->update(['fulfillment_snapshot' => null]);
+        $refunds = app(CompletedOrderRefund::class);
+        $review = ['revision' => $refunds->preview($order)['review_revision'], 'plan_id' => $order->plan_id,
+            'expired_at' => time() + 86400, 'quota_gib' => 1];
+        $pending = $refunds->start($order, 1, 'original', 'Legacy review', $review);
+        $this->assertSame('pending', $pending->state);
+        $user->forceFill(['u' => 111])->saveQuietly();
+        $completed = $refunds->confirm($order, 2, 'legacy-gateway-reference');
+        $this->assertSame('completed', $completed->state);
+        $this->assertSame(105, $completed->channel_amount);
+        $this->assertSame(20, $completed->balance_amount);
+        $this->assertEquals([1073741824, 111, 35, 35], array_values($user->fresh()->only(['transfer_enable', 'u', 'd', 'balance'])));
+    }
+
+    public function test_unrecoverable_settled_commission_requires_explicit_external_recovery_evidence(): void
+    {
+        [$user, $order] = $this->fixture();
+        $order->update(['fulfillment_snapshot' => null, 'commission_status' => 2, 'actual_commission_balance' => 30]);
+        $admin = $this->user(['is_admin' => true]);
+        Sanctum::actingAs($admin);
+        $base = '/api/v2/'.hash('crc32b', config('app.key')).'/order';
+        $preview = $this->getJson($base.'/refundPreview?trade_no='.$order->trade_no)->assertOk()
+            ->assertJsonPath('data.commission_debit_available', false)->json('data');
+        $input = ['trade_no' => $order->trade_no, 'method' => 'balance', 'reason' => 'Legacy review',
+            'review' => ['revision' => $preview['review_revision'], 'plan_id' => null, 'expired_at' => null,
+                'quota_gib' => 0, 'commission_action' => 'wallet']];
+        $this->postJson($base.'/startRefund', $input)->assertStatus(409);
+        $input['review']['commission_action'] = 'recovered';
+        $this->postJson($base.'/startRefund', $input)->assertStatus(422);
+        $this->assertSame(15, (int) $user->fresh()->balance);
+        $input['review']['commission_note'] = 'Full recovery verified on voucher REC-001';
+        $this->postJson($base.'/startRefund', $input)->assertOk()
+            ->assertJsonPath('data.manual_review.commission_note', 'Full recovery verified on voucher REC-001');
+    }
+
 }

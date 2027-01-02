@@ -361,7 +361,7 @@ class OrderController extends Controller
     {
         $input = $request->validate(['method' => 'required|in:balance,original', 'reason' => 'required|string|max:500']);
         return $this->success($service->start(
-            $this->orderForRefund($request), (int) $request->user()->id, $input['method'], $input['reason'],
+            $this->orderForRefund($request), (int) $request->user()->id, $input['method'], $input['reason'], $this->refundReview($request),
         ));
     }
 
@@ -381,8 +381,32 @@ class OrderController extends Controller
     {
         $input = $request->validate(['resolution' => 'required|string|max:500']);
         return $this->success($service->resolve(
-            $this->orderForRefund($request), (int) $request->user()->id, $input['resolution'],
+            $this->orderForRefund($request), (int) $request->user()->id, $input['resolution'], $this->refundReview($request),
         ));
+    }
+
+    private function refundReview(Request $request): ?array
+    {
+        $input = $request->validate([
+            'review' => 'sometimes|array:revision,plan_id,expired_at,quota_gib,commission_action,commission_note',
+            'review.revision' => 'required_with:review|string|size:64',
+            'review.plan_id' => 'nullable|integer|min:1',
+            'review.expired_at' => 'nullable|integer|between:1,2147483647',
+            'review.quota_gib' => 'required_with:review|integer|between:0,1000000',
+            'review.commission_action' => 'nullable|in:wallet,recovered',
+            'review.commission_note' => 'required_if:review.commission_action,recovered|nullable|string|max:500',
+        ]);
+        $review = $input['review'] ?? null;
+        if ($review !== null) {
+            foreach (['plan_id', 'expired_at'] as $field) {
+                if (!array_key_exists($field, $review)) {
+                    throw ValidationException::withMessages(['review.'.$field => '请明确确认退款后的权益']);
+                }
+                $review[$field] = $review[$field] === null ? null : (int) $review[$field];
+            }
+            $review['quota_gib'] = (int) $review['quota_gib'];
+        }
+        return $review;
     }
 
     private function orderForRefund(Request $request): Order

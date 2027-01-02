@@ -15,5 +15,6 @@ class OrderRefund extends Model
         'channel_amount' => 'integer',
         'refunded_at' => 'integer',
         'restored_entitlement' => 'array',
+        'manual_review' => 'array',
     ];
 }
